@@ -23,15 +23,18 @@ on:
         type: boolean
         default: false
 
+# Each job asks only for what it needs; this is the default for anything that
+# does not say.
 permissions:
-  contents: write
-  packages: write
-  # The SignPath action reads the Windows build artifact and this run's details.
-  actions: read
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      # The SignPath action reads the Windows build artifact and this run's details.
+      actions: read
     strategy:
       matrix:
         include:
@@ -58,22 +61,38 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # For a manual run, check out the tag that was entered; otherwise the
           # tag that triggered the workflow.
           ref: ${{ github.event.inputs.tag || github.ref }}
+          # Nothing here pushes with the workflow's token, so do not leave it
+          # in .git/config for every later step (and the tools they run).
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.27'
+          # Always the newest 1.27.x, not a copy cached on the runner: Go's
+          # security fixes arrive as patch releases (1.27.5 fixed six in
+          # net/http, mime and encoding/json that this app uses).
+          check-latest: true
 
       - name: Get version from tag
         id: version
+        env:
+          # Passed through the environment, never pasted into the script: a
+          # tag name may contain $( ), and pasted in it would run.
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
-          TAG="${{ github.event.inputs.tag }}"
-          if [ -z "$TAG" ]; then TAG="${GITHUB_REF#refs/tags/}"; fi
+          TAG="${INPUT_TAG:-${GITHUB_REF#refs/tags/}}"
+          # The version ends up in shell commands, file names and image tags
+          # below, so accept only a plain version tag (v4.0.1, v4.0.1-beta.1).
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::The tag is not a version tag like v4.0.1 or v4.0.1-beta.1"
+            exit 1
+          fi
           echo "VERSION=${TAG#v}" >> "$GITHUB_OUTPUT"
 
       # Windows shows these on the file's Properties > Details tab, and code
@@ -94,7 +113,7 @@ jobs:
             --product-version "${VERSION}" \
             --file-version "${VERSION%%-*}.0" \
             --file-description "Network discovery and device tracking tool" \
-            --copyright "Copyright (c) 2024 291 Group" \
+            --copyright "Copyright (c) 2024 291 Group Inc." \
             --original-filename "orangutan-${{ matrix.suffix }}${{ matrix.ext }}"
 
       - name: Build binary
@@ -116,7 +135,7 @@ jobs:
 
       - name: Upload artifact
         if: matrix.goos != 'windows'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: orangutan-${{ matrix.suffix }}
           path: orangutan-${{ matrix.suffix }}${{ matrix.ext }}
@@ -134,14 +153,14 @@ jobs:
       - name: Upload unsigned Windows binary for signing
         id: upload-unsigned
         if: matrix.goos == 'windows'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-${{ matrix.suffix }}
           path: orangutan-${{ matrix.suffix }}${{ matrix.ext }}
 
       - name: Sign Windows binary (SignPath)
         if: matrix.goos == 'windows'
-        uses: SignPath/github-action-submit-signing-request@v2
+        uses: SignPath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2.3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: d353e231-a598-4939-beda-31d904f3aa87
@@ -165,7 +184,7 @@ jobs:
 
       - name: Upload signed Windows binary
         if: matrix.goos == 'windows'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: orangutan-${{ matrix.suffix }}
           path: signed/orangutan-${{ matrix.suffix }}${{ matrix.ext }}
@@ -173,36 +192,51 @@ jobs:
   docker:
     if: ${{ !inputs.sign_test }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # For a manual run, check out the tag that was entered; otherwise the
           # tag that triggered the workflow.
           ref: ${{ github.event.inputs.tag || github.ref }}
+          # Nothing here pushes with the workflow's token, so do not leave it
+          # in .git/config for every later step (and the tools they run).
+          persist-credentials: false
 
       - name: Get version from tag
         id: version
+        env:
+          # Passed through the environment, never pasted into the script: a
+          # tag name may contain $( ), and pasted in it would run.
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
-          TAG="${{ github.event.inputs.tag }}"
-          if [ -z "$TAG" ]; then TAG="${GITHUB_REF#refs/tags/}"; fi
+          TAG="${INPUT_TAG:-${GITHUB_REF#refs/tags/}}"
+          # The version ends up in shell commands, file names and image tags
+          # below, so accept only a plain version tag (v4.0.1, v4.0.1-beta.1).
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::The tag is not a version tag like v4.0.1 or v4.0.1-beta.1"
+            exit 1
+          fi
           echo "VERSION=${TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Login to Docker Hub
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -228,7 +262,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Build and push Docker image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -243,23 +277,38 @@ jobs:
     needs: build
     if: ${{ !inputs.sign_test }}
     runs-on: ubuntu-24.04
+    permissions:
+      # Creates the release and attaches the files.
+      contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # For a manual run, check out the tag that was entered; otherwise the
           # tag that triggered the workflow.
           ref: ${{ github.event.inputs.tag || github.ref }}
+          # Nothing here pushes with the workflow's token, so do not leave it
+          # in .git/config for every later step (and the tools they run).
+          persist-credentials: false
 
       - name: Get version from tag
         id: version
+        env:
+          # Passed through the environment, never pasted into the script: a
+          # tag name may contain $( ), and pasted in it would run.
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
-          TAG="${{ github.event.inputs.tag }}"
-          if [ -z "$TAG" ]; then TAG="${GITHUB_REF#refs/tags/}"; fi
+          TAG="${INPUT_TAG:-${GITHUB_REF#refs/tags/}}"
+          # The version ends up in shell commands, file names and image tags
+          # below, so accept only a plain version tag (v4.0.1, v4.0.1-beta.1).
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::The tag is not a version tag like v4.0.1 or v4.0.1-beta.1"
+            exit 1
+          fi
           echo "VERSION=${TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           # Only the release binaries; skips unsigned-* (the Windows build
@@ -729,7 +778,7 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           # Attach to the right release whether triggered by a tag, a release,
           # or a manual run.
