@@ -2,10 +2,12 @@ package api
 
 import (
 	"bytes"
+	"encoding/csv"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -243,5 +245,40 @@ func TestAPIErrorsCarryCodeAndArgs(t *testing.T) {
 	// A body that is not JSON at all.
 	if code, resp := post("/api/groups", `{`); code != http.StatusBadRequest || resp.Code != "request.invalid" {
 		t.Errorf("bad body = %d code %q, want 400 request.invalid", code, resp.Code)
+	}
+}
+
+// The CSV download promises the same file as `orangutan export`, which lists
+// devices by address numerically, so 192.168.1.9 comes before 192.168.1.10.
+func TestAPIDevicesCSVSortsByAddressNumerically(t *testing.T) {
+	h, store := newTestAPI(t)
+
+	if err := store.MergeDevices([]types.Device{
+		{IP: "192.168.1.100"},
+		{IP: "192.168.1.10"},
+		{IP: "192.168.1.9"},
+		{IP: "192.168.1.2"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/devices?format=csv", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+
+	rows, err := csv.NewReader(rec.Body).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, row := range rows[1:] { // skip the header
+		got = append(got, row[0])
+	}
+	want := []string{"192.168.1.2", "192.168.1.9", "192.168.1.10", "192.168.1.100"}
+	if !slices.Equal(got, want) {
+		t.Errorf("CSV address order = %v, want %v", got, want)
 	}
 }

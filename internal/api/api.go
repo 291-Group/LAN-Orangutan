@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"sort"
 	"strings"
 	"sync"
@@ -213,7 +214,7 @@ func (h *Handler) writeDevicesCSV(w http.ResponseWriter, devices map[string]*typ
 	for _, d := range devices {
 		sorted = append(sorted, d)
 	}
-	sort.Slice(sorted, func(i, j int) bool { return sorted[i].IP < sorted[j].IP })
+	sort.Slice(sorted, func(i, j int) bool { return ipLess(sorted[i].IP, sorted[j].IP) })
 
 	// Set before writing: headers are ignored once the body has started.
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
@@ -239,6 +240,23 @@ func (h *Handler) writeDevicesCSV(w http.ResponseWriter, devices map[string]*typ
 			status,
 		})
 	}
+}
+
+// ipLess orders addresses numerically, so 192.168.1.9 comes before
+// 192.168.1.10 as in `orangutan export`. IPv4 sorts before IPv6, and anything
+// that does not parse sorts last.
+func ipLess(a, b string) bool {
+	pa, errA := netip.ParseAddr(a)
+	pb, errB := netip.ParseAddr(b)
+	switch {
+	case errA != nil && errB != nil:
+		return a < b
+	case errA != nil:
+		return false
+	case errB != nil:
+		return true
+	}
+	return pa.Compare(pb) < 0
 }
 
 // handleDevice handles GET/POST/DELETE /api/device
