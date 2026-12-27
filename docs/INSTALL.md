@@ -18,7 +18,7 @@ sudo ./orangutan-linux-amd64 serve
 
 ### macOS
 
-With Homebrew:
+With Homebrew (installs nmap for you):
 
 ```bash
 brew install lan-orangutan

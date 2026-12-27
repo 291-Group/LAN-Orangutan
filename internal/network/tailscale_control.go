@@ -72,6 +72,7 @@ func ConnectTailscale() (TailscaleActionResult, error) {
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, bin, "up")
+	cmd.Env = commandEnv()
 	var out syncBuffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
@@ -122,7 +123,9 @@ func DisconnectTailscale() error {
 	ctx, cancel := context.WithTimeout(context.Background(), commandTimeout)
 	defer cancel()
 
-	out, err := exec.CommandContext(ctx, bin, "down").CombinedOutput()
+	cmd := exec.CommandContext(ctx, bin, "down")
+	cmd.Env = commandEnv()
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("tailscale down failed: %s", firstLine(string(out), err))
 	}

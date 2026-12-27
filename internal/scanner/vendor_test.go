@@ -34,6 +34,40 @@ func TestKnownVendorsResolve(t *testing.T) {
 	}
 }
 
+// Blocks the IEEE splits into smaller pieces are matched on 7 (MA-M) or 9
+// (MA-S) digits. F0:12:04 is split into 16 MA-M blocks, so its neighbours
+// belong to different companies (issue #66).
+func TestSubBlocksResolveToTheirOwner(t *testing.T) {
+	tests := []struct {
+		mac      string
+		contains string
+	}{
+		{"F0:12:04:CC:12:34", "Fairphone"},     // MA-M F01204C
+		{"F0:12:04:5C:12:34", "Maple Systems"}, // MA-M F012045, same parent block
+		{"70:B3:D5:06:01:23", "RCH SPA"},       // MA-S 70B3D5060
+	}
+	for _, tt := range tests {
+		got := GetMACVendor(tt.mac)
+		if !strings.Contains(strings.ToLower(got), strings.ToLower(tt.contains)) {
+			t.Errorf("GetMACVendor(%s) = %q, expected it to mention %q", tt.mac, got, tt.contains)
+		}
+	}
+
+	ouiOnce.Do(loadOUI)
+	var mam, mas int
+	for p := range ouiVendors {
+		switch len(p) {
+		case 7:
+			mam++
+		case 9:
+			mas++
+		}
+	}
+	if mam < 3000 || mas < 3000 {
+		t.Errorf("registry has %d MA-M and %d MA-S blocks; expected thousands of each", mam, mas)
+	}
+}
+
 func TestVendorLookupAcceptsAllFormats(t *testing.T) {
 	// nmap, arp and Windows all format MAC addresses differently.
 	forms := []string{

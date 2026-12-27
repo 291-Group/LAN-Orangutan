@@ -2,6 +2,7 @@ package network
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"time"
 )
@@ -28,5 +29,15 @@ func runCommandTimeout(timeout time.Duration, name string, args ...string) ([]by
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	return exec.CommandContext(ctx, name, args...).Output()
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = commandEnv()
+	return cmd.Output()
+}
+
+// commandEnv is the environment for the programs this package runs. The
+// Tailscale app on a Mac is one binary for both the app and the command, and
+// started from a background service it takes itself for the app and fails with
+// "Cannot run Tailscale GUI" unless told otherwise. Other programs ignore it.
+func commandEnv() []string {
+	return append(os.Environ(), "TAILSCALE_BE_CLI=1")
 }

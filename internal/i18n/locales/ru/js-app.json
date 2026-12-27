@@ -112,6 +112,7 @@
   "app.token.revoked": "Токен отозван",
   "app.error.request.invalid": "Неверное тело запроса",
   "app.error.network.invalid": "«{value}» не является допустимой сетью (укажите её в форме CIDR, например 192.168.1.0/24)",
+  "app.error.network.notLocal": "«{value}» не является локальной сетью. Отсюда можно сканировать частные диапазоны до /16 и сети этого компьютера; другие укажите в файле конфигурации",
   "app.error.network.required": "Не указан параметр network",
   "app.error.ip.required": "Не указан параметр ip",
   "app.error.action.invalid": "Действие должно быть одним из: {actions}",
@@ -164,5 +165,16 @@
   "app.compare.field.label": "имя",
   "app.compare.field.group": "группа",
   "app.compare.field.location": "расположение",
-  "app.compare.field.expected": "ожидаемое"
+  "app.compare.field.expected": "ожидаемое",
+  "app.edit.noVendor": "Производитель не определён",
+  "app.edit.vendorHintDetected": "Сканирование никогда не меняет вашего производителя. Оставьте поле пустым, чтобы показывать определённого ({vendor}).",
+  "app.edit.vendorHint": "Сканирование никогда не меняет вашего производителя. Оставьте поле пустым, чтобы показывать то, что определит сканирование.",
+  "app.error.vendor.controlChars": "Производитель не может содержать управляющие символы",
+  "app.error.vendor.tooLong": "Производитель не может быть длиннее {max} символов",
+  "app.compare.field.customVendor": "ваш производитель",
+  "app.error.networkName.controlChars": "Имя сети не может содержать управляющие символы",
+  "app.error.networkName.tooLong": "Имя сети не может быть длиннее {max} символов",
+  "app.error.networkName.tooMany": "Можно назвать не больше {max} сетей",
+  "app.table.resizeColumn": "Изменить ширину столбца",
+  "app.table.resizeColumnTip": "Перетащите, чтобы изменить ширину. Дважды щёлкните, чтобы сбросить все столбцы."
 }

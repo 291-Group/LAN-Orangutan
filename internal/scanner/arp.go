@@ -85,10 +85,15 @@ func readARPTable(ctx context.Context) []types.Device {
 // parseIPNeigh4 parses Linux `ip -4 neigh show`, keeping only the entries
 // whose state is current evidence of presence (see neighStatePresent).
 func parseIPNeigh4(output string) []types.Device {
+	return parseIPNeigh4States(output, neighStatePresent)
+}
+
+// parseIPNeigh4States is parseIPNeigh4 keeping the states that keep accepts.
+func parseIPNeigh4States(output string, keep func(state string) bool) []types.Device {
 	var devices []types.Device
 	for _, line := range strings.Split(output, "\n") {
 		ip, mac, state, ok := parseIPNeighLine(line)
-		if !ok || !neighStatePresent(state) {
+		if !ok || !keep(state) {
 			continue
 		}
 		if d, ok := arpEntry(ip, mac); ok {

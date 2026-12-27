@@ -23,6 +23,10 @@
   "stats.missingTitle.other": "{count} erwartete Geräte anzeigen, die gerade offline sind",
   "stats.missing.one": "{count} fehlt",
   "stats.missing.other": "{count} fehlen",
+  "stats.privateTitle.one": "{count} Gerät mit privater Adresse anzeigen",
+  "stats.privateTitle.other": "{count} Geräte mit privater Adresse anzeigen",
+  "stats.private.one": "{count} privat",
+  "stats.private.other": "{count} privat",
   "scan.live": "Live",
   "scan.scannedAgo": "gescannt {when}",
   "networks.title": "Netzwerke",
@@ -72,8 +76,10 @@
   "row.customHostnameTip": "Ihr Name für dieses Gerät. Gescannt: {hostname}",
   "row.noHostname": "keiner",
   "row.webUI": "Bietet eine Weboberfläche",
+  "row.privateMac": "Dieses Gerät verwendet zum Schutz der Privatsphäre eine erfundene (private) MAC-Adresse, wie die meisten Telefone. Ändert sie sich, kann es als neues Gerät ohne seine Bezeichnung erscheinen.",
   "row.security": "Sicherheit: {risks}",
   "row.unknownVendor": "Unbekannt",
+  "row.privateVendor": "Private Adresse",
   "row.edit": "Bearbeiten",
   "legend.label": "Bedeutung der Statusfarben",
   "legend.online": "Online",
@@ -107,5 +113,8 @@
   "snapshots.compare": "Vergleichen",
   "scanProgress.title": "Netzwerk wird gescannt...",
   "footer.shortcuts": "{slash} zum Suchen • {r} zum Aktualisieren • {t} zum Wechseln des Designs",
-  "backToTop": "Nach oben"
+  "backToTop": "Nach oben",
+  "edit.vendor": "Hersteller",
+  "row.customVendorTip": "Ihr Name für den Hersteller. Erkannt: {vendor}",
+  "networks.rename": "Netzwerk umbenennen"
 }

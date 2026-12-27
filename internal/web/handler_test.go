@@ -14,6 +14,7 @@ import (
 	"github.com/291-Group/LAN-Orangutan/internal/auth"
 	"github.com/291-Group/LAN-Orangutan/internal/config"
 	"github.com/291-Group/LAN-Orangutan/internal/storage"
+	"github.com/291-Group/LAN-Orangutan/internal/types"
 )
 
 const testPassword = "test-password"
@@ -527,5 +528,36 @@ func TestThEscapesPlainArguments(t *testing.T) {
 	got = string(th("en", "dashboard.networks.you", "ip", template.HTML("<span>10.0.0.1</span>")))
 	if !strings.Contains(got, "<span>10.0.0.1</span>") {
 		t.Errorf("th should keep markup the template marked as such: %q", got)
+	}
+}
+
+// A device with a private (self-chosen) MAC gets a badge explaining the address
+// may change, and the summary strip offers a chip that filters to just those
+// devices. A device using its maker's address gets neither.
+func TestDashboardMarksPrivateMACs(t *testing.T) {
+	h, _ := newTestHandler(t, "")
+	if err := h.store.MergeDevices([]types.Device{
+		{IP: "192.168.1.61", MAC: "a2:b4:c6:d8:e0:f2", LastSeen: time.Now()},
+		{IP: "192.168.1.62", MAC: "a4:83:e7:12:34:56", LastSeen: time.Now()},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("dashboard status = %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if n := strings.Count(body, `class="private-indicator"`); n != 1 {
+		t.Errorf("private badges = %d, want 1 (only the private MAC)", n)
+	}
+	if n := strings.Count(body, `data-private="1"`); n != 1 {
+		t.Errorf("rows marked private = %d, want 1", n)
+	}
+	if !strings.Contains(body, `data-filter="private"`) {
+		t.Error("summary strip has no private-address chip")
+	}
+	if !strings.Contains(body, "1 private") {
+		t.Error("private chip should read \"1 private\"")
 	}
 }

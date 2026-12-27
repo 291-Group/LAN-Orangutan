@@ -24,13 +24,23 @@ Fixes are released for the most recent version. Older releases are not patched, 
 
 **Passwords are stored hashed.** bcrypt, in a file readable only by its owner, kept separately from your config file so that completing setup never rewrites a file you maintain by hand. A password supplied through the config file or the environment may be given as plain text or as a bcrypt hash.
 
-**Sessions** are random 256-bit tokens held in memory, sent as an `HttpOnly` cookie with `SameSite=Lax`, and marked `Secure` when served over HTTPS. Signing out invalidates the session on the server, not just in the browser. Sessions are lost on restart, so everyone signs in again. Setting a new password invalidates all existing sessions.
+**Sessions** are random 256-bit tokens held in memory, sent as an `HttpOnly` cookie with `SameSite=Lax`, and marked `Secure` when served over HTTPS, including through a reverse proxy listed in `trusted_proxies` that says the visitor used HTTPS. Signing out invalidates the session on the server, not just in the browser. Sessions are lost on restart, so everyone signs in again. Setting a new password invalidates all existing sessions.
 
-**Repeated failed logins** are limited to five per address per fifteen minutes, keyed on the address rather than the connection, so reconnecting does not reset the count.
+**Repeated failed logins** are limited to five per address per fifteen minutes, keyed on the address rather than the connection, so reconnecting does not reset the count. Each attempt is counted before the password is checked, so sending many at once gets no more than five. On IPv6 the limit applies to the whole /64, since one connection can use any address in it. Behind a reverse proxy, list it in `trusted_proxies` so the limit applies to each visitor rather than to the proxy.
+
+**Requests have a size limit**, 1 MB, or 64 MB for restoring a backup, so one oversized upload cannot exhaust the server's memory.
+
+**Pages cannot be framed by other sites** (`X-Frame-Options` and `frame-ancestors`), which stops a decoy page laid over the dashboard from steering a click.
+
+**Scans from the dashboard and API stay local.** A range must be private (up to a /16) or one of the networks this machine is on. Anything else, such as a public range, can only be scanned by listing it in the config file, so a mistaken or malicious request cannot have your machine scan the internet from your address.
+
+**Backups are checked before they are restored**, the same way the settings in them are checked when entered one at a time.
+
+**CSV exports are safe to open in a spreadsheet.** Hostnames come from the network, and a cell that starts with `=` or a similar character is prefixed so a spreadsheet shows it as text instead of running it as a formula.
 
 **API tokens** let scripts use the API without signing in. Only a hash of the token is stored, so it is shown once when created. A token is accepted only on `/api/` paths, never on browser pages. There is one token at a time: creating a new one replaces it, and revoking it takes effect immediately, including in a running server.
 
-**Mutating API requests** must present a JSON content type or an `X-Requested-With` header, so a form on another site cannot make your browser change your data. A request the server accepted on the strength of an API token skips this check: a browser never attaches an `Authorization` header on its own, so such a request cannot have been forged by another site, and the check would only get in the way of a script that is already proving who it is. The exemption applies when the token was what authenticated the request, not merely when the header is present.
+**Requests from other sites cannot change anything.** A request that changes data (any POST, PUT, PATCH or DELETE, and `GET /api/scan`, which starts a scan) is refused when the browser marks it as started by another site (`Sec-Fetch-Site`), and must also present a JSON content type, checked as a type rather than searched for as text, or an `X-Requested-With` header. A link, form or script on another site can do neither. The sign in, setup and sign out pages refuse submissions from other sites in the same way, so another site cannot choose your password before you do, or sign you out. A request the server accepted on the strength of an API token skips this check: a browser never attaches an `Authorization` header on its own, so such a request cannot have been forged by another site, and the check would only get in the way of a script that is already proving who it is. The exemption applies when the token was what authenticated the request, not merely when the header is present.
 
 ## Known limitations
 
@@ -52,7 +62,7 @@ Worth understanding before you deploy it.
 
 **Scanning needs elevated privileges to be useful.** Without `sudo` or Administrator, nmap cannot read the ARP table, so you get IP addresses without MAC addresses or vendor names. Running as root is a trade-off you are choosing; it is not required for the app to run.
 
-**Your data is not encrypted at rest.** The device list is plain JSON in the data directory. It records what is on your network, when it was seen, and any labels or notes you add. Webhook URLs are stored there too, and they often contain a secret such as a bot token. A backup file holds all of this, webhook URLs included. Protect the data directory and any backups as you would any other private file.
+**Your data is not encrypted at rest.** The device list is plain JSON in the data directory. It records what is on your network, when it was seen, and any labels or notes you add. Webhook URLs are stored there too, and they often contain a secret such as a bot token. A backup file holds all of this, webhook URLs included, except a backup downloaded with the API token, which leaves the webhook URLs out. Protect the data directory and any backups as you would any other private file.
 
 ## What LAN Orangutan does not do
 

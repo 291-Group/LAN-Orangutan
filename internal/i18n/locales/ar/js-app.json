@@ -132,6 +132,7 @@
   "app.token.revoked": "أُبطل رمز الوصول",
   "app.error.request.invalid": "محتوى الطلب غير صالح",
   "app.error.network.invalid": "«⁦{value}⁩» ليست شبكة صالحة (استخدم صيغة CIDR، مثل ⁦192.168.1.0/24⁩)",
+  "app.error.network.notLocal": "«{value}» ليست شبكة محلية. يمكنك من هنا فحص النطاقات الخاصة حتى ‎/16 والشبكات التي يتصل بها هذا الجهاز؛ أضف أي شبكة أخرى في ملف الإعدادات",
   "app.error.network.required": "المعامل ⁦network⁩ مطلوب",
   "app.error.ip.required": "المعامل ⁦ip⁩ مطلوب",
   "app.error.action.invalid": "يجب أن يكون الإجراء أحد ما يلي: ⁦{actions}⁩",
@@ -186,5 +187,16 @@
   "app.compare.field.label": "التسمية",
   "app.compare.field.group": "المجموعة",
   "app.compare.field.location": "المكان",
-  "app.compare.field.expected": "متوقَّع"
+  "app.compare.field.expected": "متوقَّع",
+  "app.edit.noVendor": "لم تُكتشف شركة مصنّعة",
+  "app.edit.vendorHintDetected": "لا تغيّر عمليات الفحص الشركة المصنّعة التي تختارها. اتركه فارغًا لعرض الشركة المكتشفة (⁦{vendor}⁩).",
+  "app.edit.vendorHint": "لا تغيّر عمليات الفحص الشركة المصنّعة التي تختارها. اتركه فارغًا لعرض ما يكتشفه الفحص.",
+  "app.error.vendor.controlChars": "لا يمكن أن يحتوي اسم الشركة المصنّعة على أحرف تحكم",
+  "app.error.vendor.tooLong": "لا يمكن أن يتجاوز اسم الشركة المصنّعة {max} حرفًا",
+  "app.compare.field.customVendor": "الشركة المصنّعة التي اخترتها",
+  "app.error.networkName.controlChars": "لا يمكن أن يحتوي اسم الشبكة على أحرف تحكم",
+  "app.error.networkName.tooLong": "لا يمكن أن يتجاوز اسم الشبكة {max} حرفًا",
+  "app.error.networkName.tooMany": "يمكن تسمية {max} شبكة على الأكثر",
+  "app.table.resizeColumn": "تغيير عرض العمود",
+  "app.table.resizeColumnTip": "اسحب لتغيير العرض. انقر نقرًا مزدوجًا لإعادة كل الأعمدة إلى الوضع الافتراضي."
 }

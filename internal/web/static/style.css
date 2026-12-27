@@ -487,8 +487,68 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .theme-toggle .theme-ico
     line-height: 1.25;
 }
 
+/* A name the user can change (#61) can be long. It wraps between words
+   beside the badge rather than pushing the badge down; only a single word
+   wider than the room it has is split. */
+.net-name:has(.net-rename) {
+    flex: 1 1 0;
+    overflow-wrap: break-word;
+}
+
 /* Keep the status badge at its natural size so it never steals room from the
    name or gets squeezed itself. */
+/* The network name is a button that renames it: the plain name, then a
+   quiet pencil drawn over no-break spaces, so the line can never break
+   between the last word and the pencil. The pencil hangs into the row's gap
+   (negative margin) so it costs the name almost no room. */
+.net-rename {
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+}
+
+.net-rename[hidden] {
+    display: none;
+}
+
+.net-rename::after {
+    content: "\00a0\00a0\00a0\00a0";
+    margin-inline-end: -0.55rem;
+    /* A background image, not a mask: Safari and every iPhone browser ignore
+       a mask on inline text and paint a grey box instead. One grey that reads
+       on both themes; full strength on hover. */
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b889c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9'/%3E%3Cpath d='M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'/%3E%3C/svg%3E") no-repeat right center / 13px 13px;
+    opacity: 0.7;
+}
+
+.net-rename:hover::after,
+.net-rename:focus-visible::after {
+    opacity: 1;
+}
+
+.net-rename:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+/* While renaming, the box takes a row of its own so there is room to type;
+   the badges move under it until the name is saved. */
+.net-card-top:has(.net-name-input) {
+    flex-wrap: wrap;
+    row-gap: 0.4rem;
+}
+
+.net-name:has(.net-name-input) {
+    flex-basis: 100%;
+}
+
+.net-name-input {
+    width: 100%;
+    min-width: 0;
+    font-weight: 600;
+    font-size: 1rem;
+    padding: 0.2rem 0.45rem;
+}
+
 .net-card-top .status-badge {
     flex: 0 0 auto;
 }
@@ -698,6 +758,12 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .theme-toggle .theme-ico
     border-color: color-mix(in srgb, var(--warning) 30%, transparent);
 }
 
+.stat-chip-info {
+    color: var(--accent-secondary);
+    background: color-mix(in srgb, var(--accent-secondary) 12%, transparent);
+    border-color: color-mix(in srgb, var(--accent-secondary) 30%, transparent);
+}
+
 /* Flagged / moved chips are clickable: they filter the device list to just
    those devices, so the number is not a dead end. */
 .stat-chip-filter {
@@ -884,13 +950,43 @@ body.strip-docked .stat-strip .stat-chip-filter {
     color: var(--text-muted);
 }
 
+/* Icons that sit beside text (an address, a name, a vendor, a label). Centred
+   on the height of the capitals and digits: "middle" centres on lowercase
+   letters, which leaves an icon visibly low beside an IP address. The first
+   vertical-align is for browsers without the cap unit. */
+.moved-indicator,
+.private-indicator,
+.custom-hostname-indicator,
+.notes-indicator {
+    --icon-size: 13px;
+    display: inline-flex;
+    vertical-align: calc(0.36em - var(--icon-size) / 2);
+    vertical-align: calc(0.5cap - var(--icon-size) / 2);
+}
+
+.custom-hostname-indicator { --icon-size: 12px; }
+.notes-indicator { --icon-size: 14px; }
+
 /* A device that has changed IP: worth a subtle nudge, so it uses the warning
    colour and a tooltip listing where it used to be. */
 .moved-indicator {
-    display: inline-flex;
-    vertical-align: middle;
     margin-inline-start: 0.35rem;
     color: var(--warning);
+}
+
+/* A device using a private (locally administered) MAC address: informational,
+   not a warning, so it uses the secondary accent and explains in the tooltip
+   that the address may change. */
+.private-indicator {
+    margin-inline-start: 0.35rem;
+    color: var(--accent-secondary);
+}
+
+/* In the vendor column the badge leads the text, so it stays visible when a
+   narrow column cuts the vendor name short. */
+.vendor-cell .private-indicator {
+    margin-inline-start: 0;
+    margin-inline-end: 0.35rem;
 }
 
 /* A device exposing an insecure service: the strongest cue in the list, in the
@@ -1174,6 +1270,56 @@ td[data-copy]:not([data-copy=""]) {
     transition: var(--transition);
 }
 
+/* Column resize grip (#47): a thin strip on the inline-end edge of each
+   header, shown as a line on hover. Only on the full desktop table; smaller
+   layouts hide columns or turn rows into cards. */
+.table th {
+    position: relative;
+}
+
+.col-grip {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    inset-inline-end: 0;
+    width: 9px;
+    cursor: col-resize;
+    touch-action: none;
+    z-index: 1;
+}
+
+.col-grip::after {
+    content: "";
+    position: absolute;
+    top: 20%;
+    bottom: 20%;
+    inset-inline-end: 0;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--border-color);
+    transition: background-color 0.15s;
+}
+
+.col-grip:hover::after,
+.col-grip:focus-visible::after,
+.table.resizing .col-grip::after {
+    background: var(--accent-primary);
+}
+
+.col-grip:focus-visible {
+    outline: none;
+}
+
+.table.resizing,
+.table.resizing th {
+    cursor: col-resize;
+    user-select: none;
+}
+
+@media (max-width: 1024px) {
+    .col-grip { display: none; }
+}
+
 .table th.th-break {
     overflow-wrap: anywhere;
 }
@@ -1330,7 +1476,6 @@ td[data-copy]:not([data-copy=""]) {
     margin-inline-start: 0.35rem;
     cursor: help;
     opacity: 0.55;
-    vertical-align: -1px;
 }
 
 .custom-hostname-indicator:hover {
@@ -1579,6 +1724,10 @@ textarea.input {
     color: var(--text-muted);
 }
 
+.form-hint[hidden] {
+    display: none;
+}
+
 .form-group label {
     display: block;
     margin-bottom: 0.5rem;
@@ -1688,6 +1837,10 @@ textarea.input {
 }
 
 /* Modal */
+html.modal-open {
+    overflow: hidden;
+}
+
 .modal {
     position: fixed;
     top: 0;
@@ -1713,6 +1866,7 @@ textarea.input {
     max-width: 480px;
     max-height: 90vh;
     overflow: auto;
+    overscroll-behavior: contain;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
     animation: slideUp 0.3s ease;
 }

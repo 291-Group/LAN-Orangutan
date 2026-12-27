@@ -20,6 +20,8 @@ type Contributor struct {
 // the app, then outside contributors, newest first.
 var codeContributors = []Contributor{
 	{Name: "291 Group", URL: "https://291group.com", For: "credits.for291Group"},
+	{Handle: "Branson404", For: "credits.forCsvOrder"},
+	{Handle: "chrisfinazzo", For: "credits.forHomebrewDocs"},
 	{Handle: "katsugtgz", For: "credits.forCiActions"},
 	{Handle: "dajiaohuang", For: "credits.forIPv6Merge"},
 	{Handle: "AdamMagued", For: "credits.forDeviceTypes"},
@@ -32,9 +34,10 @@ var codeContributors = []Contributor{
 // TestCreditsMatchReadme fails when they drift apart.
 var communityContributors = []string{
 	"Bluesguy1984", "chraso", "dao55", "dax29", "dbm26", "dcchillin46",
-	"devra1", "Extra-Citron-7630", "forke24x7", "GrafDogi", "JanusHoi",
-	"Louai199", "luciancelmare", "maurognx", "msanaullahsahar", "technoplayer",
-	"tolga-balci", "wmgordon3", "y90ziv",
+	"devra1", "Extra-Citron-7630", "forke24x7", "gaborb92", "GrafDogi",
+	"ivrlx", "JanusHoi", "kognor1982", "LalaDK", "Louai199", "luciancelmare",
+	"ludwikus-glitch", "maurognx", "msanaullahsahar", "Rirmach", "sbrl", "technoplayer", "tolga-balci", "wmgordon3",
+	"y90ziv", "Yusufbek10",
 }
 
 // Dependency is one piece of the open source LAN Orangutan stands on. For is

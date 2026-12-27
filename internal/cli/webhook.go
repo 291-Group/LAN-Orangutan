@@ -27,8 +27,8 @@ A webhook is a URL that gets a JSON POST when a device event happens:
   missing     an expected device has not been seen for an hour
   moved       a device shows up at a new IP address
 
-Telegram, Discord, Slack, ntfy and Home Assistant work by pasting their
-webhook URL. URLs often contain a secret, so they are shown masked.`,
+Telegram, Discord, Slack, ntfy, Gotify, Apprise and Home Assistant work by
+pasting their webhook URL. URLs often contain a secret, so they are shown masked.`,
 	Args: cobra.NoArgs,
 	RunE: runWebhookList,
 }

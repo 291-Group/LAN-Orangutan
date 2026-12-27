@@ -92,6 +92,7 @@
   "app.token.revoked": "令牌已撤销",
   "app.error.request.invalid": "请求内容无效",
   "app.error.network.invalid": "“{value}”不是有效的网络（请使用 CIDR 形式，例如 192.168.1.0/24）",
+  "app.error.network.notLocal": "“{value}”不是本地网络。在这里只能扫描不大于 /16 的私有地址范围和本机所在的网络；其他网络请写入配置文件",
   "app.error.network.required": "缺少 network 参数",
   "app.error.ip.required": "缺少 ip 参数",
   "app.error.action.invalid": "action 必须是以下之一：{actions}",
@@ -142,5 +143,16 @@
   "app.compare.field.label": "标签",
   "app.compare.field.group": "分组",
   "app.compare.field.location": "位置",
-  "app.compare.field.expected": "预期"
+  "app.compare.field.expected": "预期",
+  "app.edit.noVendor": "未检测到厂商",
+  "app.edit.vendorHintDetected": "扫描不会更改您设置的厂商。留空则显示检测到的厂商（{vendor}）。",
+  "app.edit.vendorHint": "扫描不会更改您设置的厂商。留空则显示扫描检测到的厂商。",
+  "app.error.vendor.controlChars": "厂商不能包含控制字符",
+  "app.error.vendor.tooLong": "厂商不能超过 {max} 个字符",
+  "app.compare.field.customVendor": "自定义厂商",
+  "app.error.networkName.controlChars": "网络名称不能包含控制字符",
+  "app.error.networkName.tooLong": "网络名称不能超过 {max} 个字符",
+  "app.error.networkName.tooMany": "最多只能为 {max} 个网络命名",
+  "app.table.resizeColumn": "调整列宽",
+  "app.table.resizeColumnTip": "拖动以调整宽度。双击可恢复所有列的默认宽度。"
 }

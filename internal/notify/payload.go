@@ -3,6 +3,8 @@ package notify
 import (
 	"fmt"
 	"net/url"
+	"path"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -32,6 +34,18 @@ type Payload struct {
 	// MessageThreadID is Telegram's topic within a group, copied from the URL
 	// the same way.
 	MessageThreadID string `json:"message_thread_id,omitempty"`
+
+	// The Apprise fields are filled only for an Apprise API server. See
+	// appriseURL. Body and Title are what Apprise sends on; Type sets its
+	// icon and colour.
+	Body  string `json:"body,omitempty"`
+	Title string `json:"title,omitempty"`
+	Type  string `json:"type,omitempty"`
+	// URLs and Tag are copied from the webhook URL's query: urls names the
+	// services for a stateless /notify call, tag picks targets from a saved
+	// configuration.
+	URLs string `json:"urls,omitempty"`
+	Tag  string `json:"tag,omitempty"`
 }
 
 // PayloadDevice is the device an event is about.
@@ -61,7 +75,7 @@ func NewPayload(c Change) Payload {
 			IP:       d.IP,
 			MAC:      d.MAC,
 			Hostname: d.DisplayHostname(),
-			Vendor:   scanner.ResolveVendor(d.Vendor, d.MAC),
+			Vendor:   scanner.DeviceVendor(&d),
 			Label:    d.Label,
 			Group:    d.Group,
 			Type:     d.Type,
@@ -112,7 +126,7 @@ func deviceTitle(d *types.Device) string {
 	if h := d.DisplayHostname(); h != "" {
 		return h
 	}
-	if v := scanner.ResolveVendor(d.Vendor, d.MAC); v != "" && v != "Unknown" {
+	if v := scanner.DeviceVendor(d); v != "" && v != "Unknown" {
 		return v
 	}
 	return d.IP
@@ -126,7 +140,7 @@ func deviceName(d *types.Device) string {
 	if title != d.IP {
 		extra = append(extra, d.IP)
 	}
-	if v := scanner.ResolveVendor(d.Vendor, d.MAC); v != "" && v != "Unknown" && v != title {
+	if v := scanner.DeviceVendor(d); v != "" && v != "Unknown" && v != title {
 		extra = append(extra, v)
 	}
 	if len(extra) == 0 {
@@ -215,4 +229,66 @@ func ntfyPlain(u *url.URL) bool {
 	_, tpl := q["tpl"]
 	_, template := q["template"]
 	return !tpl && !template
+}
+
+// gotifyDefaultPriority is the priority a Gotify message gets unless the URL
+// asks for another. Gotify's Android app shows 4 to 7 as a normal notification
+// with sound; a new Gotify application defaults to 0, which arrives silently.
+const gotifyDefaultPriority = 5
+
+// GotifyMessage is the body Gotify's POST /message expects. Gotify rejects a
+// body without "message", so the generic Payload does not work there.
+type GotifyMessage struct {
+	Title    string `json:"title"`
+	Message  string `json:"message"`
+	Priority int    `json:"priority"`
+}
+
+// gotifyURL reports whether a webhook is a Gotify server's message endpoint:
+// a path ending in /message (Gotify can sit behind a proxy under a sub-path)
+// and an application token in the query, which is how Gotify takes it when no
+// header can be set. Gotify is self-hosted, so it cannot be told by its host.
+func gotifyURL(u *url.URL) bool {
+	if path.Base(strings.TrimRight(u.Path, "/")) != "message" {
+		return false
+	}
+	return u.Query().Get("token") != ""
+}
+
+// gotifyBody builds the Gotify message for a payload. A priority from 0 to 10
+// in the URL (?token=...&priority=8) replaces the default; Gotify ignores the
+// extra query parameter.
+func gotifyBody(u *url.URL, p Payload) GotifyMessage {
+	priority := gotifyDefaultPriority
+	if v, err := strconv.Atoi(u.Query().Get("priority")); err == nil && v >= 0 && v <= 10 {
+		priority = v
+	}
+	return GotifyMessage{Title: "LAN Orangutan", Message: p.Text, Priority: priority}
+}
+
+// appriseURL reports whether a webhook is an Apprise API server's notify
+// endpoint: /notify/<key> for a saved configuration, or a plain /notify with
+// the services in ?urls=. Apprise API can sit behind a proxy under a sub-path,
+// and is self-hosted, so it is told by its path rather than its host.
+func appriseURL(u *url.URL) bool {
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	n := len(parts)
+	if n >= 1 && parts[n-1] == "notify" {
+		return u.Query().Get("urls") != ""
+	}
+	return n >= 2 && parts[n-2] == "notify" && parts[n-1] != ""
+}
+
+// appriseFields adds what Apprise API reads to a payload. The usual fields
+// stay, so a receiver that only looks like Apprise still gets everything.
+func appriseFields(u *url.URL, p *Payload) {
+	p.Body = p.Text
+	p.Title = "LAN Orangutan"
+	p.Type = "info"
+	if p.Event == EventMissing || p.Event == EventUnexpected {
+		p.Type = "warning"
+	}
+	q := u.Query()
+	p.URLs = q.Get("urls")
+	p.Tag = q.Get("tag")
 }

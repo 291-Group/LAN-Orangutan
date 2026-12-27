@@ -23,6 +23,10 @@
   "stats.missingTitle.other": "Show the {count} expected devices that are currently offline",
   "stats.missing.one": "{count} missing",
   "stats.missing.other": "{count} missing",
+  "stats.privateTitle.one": "Show the {count} device using a private address",
+  "stats.privateTitle.other": "Show the {count} devices using a private address",
+  "stats.private.one": "{count} private",
+  "stats.private.other": "{count} private",
   "scan.live": "Live",
   "scan.scannedAgo": "scanned {when}",
   "networks.title": "Networks",
@@ -72,8 +76,10 @@
   "row.customHostnameTip": "Your name for this device. Scanned: {hostname}",
   "row.noHostname": "none",
   "row.webUI": "Serves a web interface",
+  "row.privateMac": "This device uses a made-up (private) MAC address, as most phones do for privacy. If that address changes, it may show up as a new device without its label.",
   "row.security": "Security: {risks}",
   "row.unknownVendor": "Unknown",
+  "row.privateVendor": "Private address",
   "row.edit": "Edit",
   "legend.label": "What the status colours mean",
   "legend.online": "Online",
@@ -107,5 +113,8 @@
   "snapshots.compare": "Compare",
   "scanProgress.title": "Scanning network...",
   "footer.shortcuts": "Press {slash} to search • {r} to refresh • {t} to toggle theme",
-  "backToTop": "Back to top"
+  "backToTop": "Back to top",
+  "edit.vendor": "Vendor",
+  "row.customVendorTip": "Your name for the maker. Detected: {vendor}",
+  "networks.rename": "Rename network"
 }

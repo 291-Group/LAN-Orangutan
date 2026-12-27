@@ -408,3 +408,16 @@ func TestParseMillis(t *testing.T) {
 		t.Errorf("parseMillis(\"500us\") = %v %v, want 1ms", got, ok)
 	}
 }
+
+func TestParseProxyList(t *testing.T) {
+	got := ParseProxyList("127.0.0.1, ::1 10.0.0.0/8,nonsense")
+	want := []string{"127.0.0.1/32", "::1/128", "10.0.0.0/8"}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i].String() != want[i] {
+			t.Errorf("entry %d = %s, want %s", i, got[i], want[i])
+		}
+	}
+}

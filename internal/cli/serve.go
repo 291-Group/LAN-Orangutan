@@ -96,6 +96,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to set up authentication: %w", err)
 	}
 	authn.SetSetupRequired(cfg.RequiresSetup())
+	authn.SetTrustedProxies(cfg.Server.TrustedProxies)
 
 	// An API token, if one has been created, lets scripts and agents reach the
 	// API without borrowing a browser session. Only its hash is on disk.
@@ -280,10 +281,19 @@ func isAddrInUse(err error) bool {
 // noReferrer stops the browser sending this instance's address to any site the
 // user follows a link to (GitHub, a contributor's profile on the Thanks page).
 // The address is usually a private LAN IP or hostname; nobody outside the
-// network needs it, and the app never reports anything about itself.
+// network needs it, and the app never reports anything about itself. It also
+// sets the headers that stop other sites framing the pages.
 func noReferrer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Referrer-Policy", "no-referrer")
+		h := w.Header()
+		h.Set("Referrer-Policy", "no-referrer")
+		// No other site may show these pages inside a frame of its own, where
+		// it could lay a decoy over the dashboard and steer a click onto
+		// Delete or Restore.
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Content-Security-Policy", "frame-ancestors 'none'")
+		// Files are only ever what their Content-Type says.
+		h.Set("X-Content-Type-Options", "nosniff")
 		next.ServeHTTP(w, r)
 	})
 }

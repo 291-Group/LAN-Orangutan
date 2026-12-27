@@ -30,6 +30,25 @@ func (s *Storage) ExportBackup() types.Backup {
 	for k, v := range s.state.LastDuration {
 		st.LastDuration[k] = v
 	}
+	if s.state.SharedMACs != nil {
+		st.SharedMACs = make(map[string]time.Time, len(s.state.SharedMACs))
+		for k, v := range s.state.SharedMACs {
+			st.SharedMACs[k] = v
+		}
+	}
+	if s.state.Away != nil {
+		st.Away = make(map[string]*types.Device, len(s.state.Away))
+		for k, v := range s.state.Away {
+			dc := *v
+			st.Away[k] = &dc
+		}
+	}
+	if s.state.NetworkNames != nil {
+		st.NetworkNames = make(map[string]string, len(s.state.NetworkNames))
+		for k, v := range s.state.NetworkNames {
+			st.NetworkNames[k] = v
+		}
+	}
 	unlock()
 
 	snaps := []types.Snapshot{}
@@ -53,7 +72,16 @@ func (s *Storage) ExportBackup() types.Backup {
 // snapshots with those from the backup, and persists them. This is destructive:
 // it is the "restore" half of a backup and overwrites what is there.
 func (s *Storage) ImportBackup(b types.Backup) error {
+	// A backup file is input like any other: check it the way the same
+	// settings are checked when entered one at a time.
+	if err := checkBackupState(b.State); err != nil {
+		return err
+	}
 	s.mu.Lock()
+	if b.WebhooksOmitted && b.State != nil {
+		s.syncLocked()
+		b.State.Webhooks = copyWebhooks(s.state.Webhooks)
+	}
 	// The backup replaces what is in memory, so there is nothing to sync from
 	// disk first, except the state when the backup carries none of its own.
 	if b.Devices != nil {

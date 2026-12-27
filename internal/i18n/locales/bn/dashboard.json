@@ -23,6 +23,10 @@
   "stats.missingTitle.other": "এখন অফলাইন থাকা {count}টি প্রত্যাশিত ডিভাইস দেখান",
   "stats.missing.one": "{count}টি অনুপস্থিত",
   "stats.missing.other": "{count}টি অনুপস্থিত",
+  "stats.privateTitle.one": "ব্যক্তিগত ঠিকানা ব্যবহারকারী {count}টি ডিভাইস দেখান",
+  "stats.privateTitle.other": "ব্যক্তিগত ঠিকানা ব্যবহারকারী {count}টি ডিভাইস দেখান",
+  "stats.private.one": "{count}টি ব্যক্তিগত",
+  "stats.private.other": "{count}টি ব্যক্তিগত",
   "scan.live": "সরাসরি",
   "scan.scannedAgo": "{when} স্ক্যান হয়েছে",
   "networks.title": "নেটওয়ার্ক",
@@ -72,8 +76,10 @@
   "row.customHostnameTip": "এই ডিভাইসের জন্য আপনার দেওয়া নাম। স্ক্যানে পাওয়া: {hostname}",
   "row.noHostname": "নেই",
   "row.webUI": "একটি ওয়েব ইন্টারফেস দেয়",
+  "row.privateMac": "গোপনীয়তার জন্য এই ডিভাইস একটি বানানো (ব্যক্তিগত) MAC ঠিকানা ব্যবহার করে, যেমনটা বেশিরভাগ ফোন করে। ঠিকানাটি বদলে গেলে এটি লেবেল ছাড়াই নতুন ডিভাইস হিসেবে দেখা দিতে পারে।",
   "row.security": "নিরাপত্তা: {risks}",
   "row.unknownVendor": "অজানা",
+  "row.privateVendor": "ব্যক্তিগত ঠিকানা",
   "row.edit": "সম্পাদনা",
   "legend.label": "অবস্থার রংগুলির অর্থ",
   "legend.online": "অনলাইন",
@@ -107,5 +113,8 @@
   "snapshots.compare": "তুলনা করুন",
   "scanProgress.title": "নেটওয়ার্ক স্ক্যান হচ্ছে...",
   "footer.shortcuts": "খুঁজতে {slash} চাপুন • রিফ্রেশ করতে {r} • থিম বদলাতে {t}",
-  "backToTop": "উপরে ফিরুন"
+  "backToTop": "উপরে ফিরুন",
+  "edit.vendor": "প্রস্তুতকারক",
+  "row.customVendorTip": "প্রস্তুতকারকের জন্য আপনার দেওয়া নাম। শনাক্ত হয়েছে: {vendor}",
+  "networks.rename": "নেটওয়ার্কের নাম বদলান"
 }

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/netip"
 	"sort"
 	"strings"
 	"time"
@@ -114,6 +115,9 @@ type PageData struct {
 	// the user baselines their network by marking devices as expected.
 	Unexpected int
 	Missing    int
+	// Private is how many devices use a private (locally administered) MAC
+	// address, which some devices change, so a label may not follow them.
+	Private int
 
 	// ContinuousScan reports whether the server re-scans on its own. When true
 	// the dashboard shows a "live" cue so the last-scan time does not read as
@@ -132,6 +136,10 @@ type DeviceView struct {
 	// Vendor shadows the stored value so it can be resolved for records that
 	// predate the built-in manufacturer database.
 	Vendor string
+
+	// DetectedVendor is the vendor a scan found, shown as the placeholder and
+	// in the tooltip when the user has set their own (Vendor then holds theirs).
+	DetectedVendor string
 
 	// Type shadows the stored value so a device recorded before classification
 	// existed still shows a type, inferred from its vendor and hostname now.
@@ -238,6 +246,11 @@ func (h *Handler) HandleSetup(onPasswordSet func(hash string) error) http.Handle
 			h.renderSetup(w, r, "", http.StatusOK)
 
 		case http.MethodPost:
+			// Before a password exists, a form on any other web page could
+			// post here and choose the password for you.
+			if refuseForm(w, r) {
+				return
+			}
 			lang := i18n.FromRequest(r)
 			if err := r.ParseForm(); err != nil {
 				h.renderSetup(w, r, i18n.T(lang, "auth.unreadableSubmission"), http.StatusBadRequest)
@@ -381,17 +394,21 @@ func (h *Handler) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		h.renderLogin(w, r, "")
 
 	case http.MethodPost:
+		if refuseForm(w, r) {
+			return
+		}
 		if err := r.ParseForm(); err != nil {
 			h.renderLogin(w, r, i18n.T(i18n.FromRequest(r), "auth.unreadableSubmission"))
 			return
 		}
 
-		if h.auth.LockedOut(r.RemoteAddr) {
+		client := h.auth.ClientAddr(r)
+		if h.auth.LockedOut(client) {
 			h.renderLogin(w, r, i18n.T(i18n.FromRequest(r), "auth.tooManyAttempts"))
 			return
 		}
 
-		token, ok := h.auth.Login(r.RemoteAddr, r.FormValue("password"))
+		token, ok := h.auth.Login(client, r.FormValue("password"))
 		if !ok {
 			h.renderLogin(w, r, i18n.T(i18n.FromRequest(r), "auth.incorrectPassword"))
 			return
@@ -407,6 +424,12 @@ func (h *Handler) HandleLogin(w http.ResponseWriter, r *http.Request) {
 
 // HandleLogout ends the current session.
 func (h *Handler) HandleLogout(w http.ResponseWriter, r *http.Request) {
+	// Signing out is a link, so another site could link here too. Only a
+	// click from our own pages (or a typed address) signs out.
+	if auth.CrossSite(r) {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
 	h.auth.Logout(r)
 	h.auth.ClearCookie(w, r)
 	http.Redirect(w, r, auth.LoginPath, http.StatusSeeOther)
@@ -469,7 +492,7 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 
 	// Convert to view models
 	var deviceViews []*DeviceView
-	var flagged, moved, unexpected, missing int
+	var flagged, moved, unexpected, missing, private int
 
 	for _, d := range devices {
 		if len(d.Risks) > 0 {
@@ -484,16 +507,24 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 		if d.Expected && !d.IsOnline() {
 			missing++
 		}
+		if d.HasPrivateMAC() {
+			private++
+		}
 		// Devices recorded by an older version have no vendor stored, so look it
 		// up now rather than showing "Unknown" until a rescan.
-		resolvedVendor := displayVendor(scanner.ResolveVendor(d.Vendor, d.MAC))
+		detectedVendor := displayVendor(scanner.ResolveVendor(d.Vendor, d.MAC))
+		resolvedVendor := detectedVendor
+		if d.CustomVendor != "" {
+			resolvedVendor = d.CustomVendor
+		}
 
 		dv := &DeviceView{
-			Device:       d,
-			TimeAgo:      timeAgo(lang, d.LastSeen),
-			LastSeenUnix: d.LastSeen.Unix(),
-			Vendor:       resolvedVendor,
-			Type:         d.Type,
+			Device:         d,
+			TimeAgo:        timeAgo(lang, d.LastSeen),
+			LastSeenUnix:   d.LastSeen.Unix(),
+			Vendor:         resolvedVendor,
+			DetectedVendor: detectedVendor,
+			Type:           d.Type,
 		}
 		// Backfill a type for records that predate classification, from the same
 		// vendor and hostname the row already shows. Port evidence is not
@@ -518,7 +549,7 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 
 	// Sort by IP
 	sort.Slice(deviceViews, func(i, j int) bool {
-		return ipToLong(deviceViews[i].IP) < ipToLong(deviceViews[j].IP)
+		return lessIP(deviceViews[i].IP, deviceViews[j].IP)
 	})
 
 	// The group list the dropdowns are built from: the user's own list if they
@@ -533,7 +564,7 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 
 	// Get networks
 	networks, _ := network.DetectNetworks()
-	networks = network.WithConfigured(networks, h.networkFilter())
+	networks = h.store.NameNetworks(network.WithConfigured(networks, h.networkFilter()))
 
 	// Get Tailscale status
 	tailscale := network.GetTailscaleStatus()
@@ -556,6 +587,7 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 		Moved:          moved,
 		Unexpected:     unexpected,
 		Missing:        missing,
+		Private:        private,
 		Version:        h.version,
 		ContinuousScan: h.store.ContinuousScanEnabled(h.cfg.Scanning.ContinuousScan),
 	}
@@ -643,24 +675,19 @@ func timeAgo(lang string, t time.Time) string {
 	}
 }
 
-// ipToLong converts an IP string to a sortable integer
-func ipToLong(ip string) int64 {
-	parts := strings.Split(ip, ".")
-	if len(parts) != 4 {
-		return 0x7FFFFFFFFFFFFFFF
-	}
-
-	var result int64
-	for i, p := range parts {
-		var n int
-		for _, c := range p {
-			if c >= '0' && c <= '9' {
-				n = n*10 + int(c-'0')
-			}
+// lessIP orders addresses numerically, IPv4 before IPv6, with anything that is
+// not an address last. It never calls two different addresses equal: devices
+// that tie would swap places from one page load to the next.
+func lessIP(a, b string) bool {
+	x, errX := netip.ParseAddr(a)
+	y, errY := netip.ParseAddr(b)
+	if errX != nil || errY != nil {
+		if (errX == nil) != (errY == nil) {
+			return errX == nil
 		}
-		result |= int64(n) << (24 - 8*i)
+		return a < b
 	}
-	return result
+	return x.Less(y)
 }
 
 // osNames spells the operating systems Tailscale reports for its peers the
@@ -712,4 +739,19 @@ func (d PageData) page() PageData { return d }
 var riskKeys = map[string]string{
 	"Telnet is open (unencrypted remote access)": "common.risk.telnet",
 	"FTP is open (unencrypted file transfer)":    "common.risk.ftp",
+}
+
+// maxFormBytes bounds the sign in and setup forms. They carry one or two
+// passwords; anything near this size is not a real submission.
+const maxFormBytes = 64 << 10
+
+// refuseForm turns away a sign in or setup form that another web page
+// submitted, and caps the size of the rest. It reports whether it answered.
+func refuseForm(w http.ResponseWriter, r *http.Request) bool {
+	if auth.CrossSite(r) {
+		http.Error(w, "forbidden: cross-site form submission", http.StatusForbidden)
+		return true
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
+	return false
 }

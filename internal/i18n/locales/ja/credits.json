@@ -5,6 +5,8 @@
   "forDeviceTypes": "デバイスの種類の編集と割り当て (#50)",
   "forIPv6Merge": "コマンドラインのスキャンで IPv6 デバイスが重複する問題の修正 (#58)",
   "forCiActions": "GitHub のビルドチェックを最新バージョンに更新 (#59)",
+  "forHomebrewDocs": "公式 Homebrew 向けにインストールガイドを更新 (#64)",
+  "forCsvOrder": "CSV エクスポートのデバイスを IP アドレス順に並べ替え (#68)",
   "community": "アイデア、報告、テスト",
   "builtWith": "使用技術",
   "builtGo": "言語と標準ライブラリ",

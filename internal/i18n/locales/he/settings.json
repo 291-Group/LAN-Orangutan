@@ -69,7 +69,7 @@
   "storage.maxDevicesHelp": "כשהרשימה גדלה מעבר למספר הזה, המכשירים שנצפו לפני הכי הרבה זמן מוסרים ראשונים (מכשירים עם תווית, קבוצה או הערות, ומכשירים מחוברים, נשמרים). 0 פירושו ללא הגבלה. ברירת מחדל: {default}.",
   "storage.help": "השינויים חלים מיד: הורדת הערכים האלה עלולה להסיר מכשירים ישנים מייד. נשמרים במופע הזה, לא בקובץ התצורה שלך.",
   "notifications.title": "התראות",
-  "notifications.help": "קבלו הודעה כשמכשיר מופיע, חסר או עובר כתובת. עבור ⁦Telegram⁩, ⁦Discord⁩, ⁦Slack⁩, ⁦ntfy⁩ ו‑⁦Home Assistant⁩ מספיק להדביק את כתובת ה‑Webhook שלהם.",
+  "notifications.help": "קבלו הודעה כשמכשיר מופיע, חסר או עובר כתובת. עבור ⁦Telegram⁩, ⁦Discord⁩, ⁦Slack⁩, ⁦ntfy⁩, ⁦Gotify⁩, ⁦Apprise⁩ ו‑⁦Home Assistant⁩ מספיק להדביק את כתובת ה‑Webhook שלהם.",
   "notifications.yours": "ה‑Webhooks שלך",
   "notifications.url": "כתובת ה‑Webhook",
   "notifications.urlHelp": "כתובות Webhook מכילות לעיתים קרובות סוד, ולכן אחרי השמירה מוצגת רק תחילת הכתובת.",

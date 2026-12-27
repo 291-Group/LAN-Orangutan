@@ -69,7 +69,7 @@
   "storage.maxDevicesHelp": "Wächst die Liste darüber hinaus, werden zuerst die am längsten nicht gesehenen Geräte entfernt (Geräte mit Name, Gruppe oder Notizen und Online-Geräte bleiben erhalten). 0 bedeutet keine Grenze. Standard: {default}.",
   "storage.help": "Änderungen gelten sofort: Niedrigere Werte können veraltete Geräte sofort entfernen. Wird in dieser Instanz gespeichert, nicht in Ihrer Konfigurationsdatei.",
   "notifications.title": "Benachrichtigungen",
-  "notifications.help": "Erhalten Sie eine Nachricht, wenn ein Gerät auftaucht, fehlt oder seine Adresse ändert. Telegram, Discord, Slack, ntfy und Home Assistant funktionieren, indem Sie deren Webhook-URL einfügen.",
+  "notifications.help": "Erhalten Sie eine Nachricht, wenn ein Gerät auftaucht, fehlt oder seine Adresse ändert. Telegram, Discord, Slack, ntfy, Gotify, Apprise und Home Assistant funktionieren, indem Sie deren Webhook-URL einfügen.",
   "notifications.yours": "Webhooks",
   "notifications.url": "Webhook-URL",
   "notifications.urlHelp": "Webhook-URLs enthalten oft ein Geheimnis, daher wird nach dem Speichern nur der Anfang der Adresse angezeigt.",

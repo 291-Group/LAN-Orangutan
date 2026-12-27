@@ -69,7 +69,7 @@
   "storage.maxDevicesHelp": "When the list grows past this, the devices seen longest ago are dropped first (labelled, grouped, noted, and online devices are kept). 0 means no cap. Default: {default}.",
   "storage.help": "Changes apply immediately: lowering these can remove stale devices right away. Saved to this instance, not your config file.",
   "notifications.title": "Notifications",
-  "notifications.help": "Get a message when a device appears, goes missing or changes address. Telegram, Discord, Slack, ntfy and Home Assistant work by pasting their webhook URL.",
+  "notifications.help": "Get a message when a device appears, goes missing or changes address. Telegram, Discord, Slack, ntfy, Gotify, Apprise and Home Assistant work by pasting their webhook URL.",
   "notifications.yours": "Webhooks",
   "notifications.url": "Webhook URL",
   "notifications.urlHelp": "Webhook URLs often contain a secret, so once saved only the start of the address is shown.",

@@ -102,6 +102,7 @@
   "app.token.revoked": "האסימון בוטל",
   "app.error.request.invalid": "גוף הבקשה אינו תקין",
   "app.error.network.invalid": "\"⁦{value}⁩\" אינה רשת תקינה (יש להשתמש בצורת CIDR, למשל ⁦192.168.1.0/24⁩)",
+  "app.error.network.notLocal": "\"{value}\" אינה רשת מקומית. מכאן אפשר לסרוק טווחים פרטיים עד ‎/16 ואת הרשתות שהמחשב הזה מחובר אליהן; כל רשת אחרת יש להוסיף לקובץ ההגדרות",
   "app.error.network.required": "הפרמטר ⁦network⁩ נדרש",
   "app.error.ip.required": "הפרמטר ⁦ip⁩ נדרש",
   "app.error.action.invalid": "הפעולה חייבת להיות אחת מ: ⁦{actions}⁩",
@@ -153,5 +154,16 @@
   "app.compare.field.label": "תווית",
   "app.compare.field.group": "קבוצה",
   "app.compare.field.location": "מיקום",
-  "app.compare.field.expected": "צפוי"
+  "app.compare.field.expected": "צפוי",
+  "app.edit.noVendor": "לא זוהה יצרן",
+  "app.edit.vendorHintDetected": "סריקות אף פעם לא משנות את היצרן שבחרתם. השאירו ריק כדי להציג את היצרן שזוהה (⁦{vendor}⁩).",
+  "app.edit.vendorHint": "סריקות אף פעם לא משנות את היצרן שבחרתם. השאירו ריק כדי להציג את מה שסריקה תזהה.",
+  "app.error.vendor.controlChars": "היצרן לא יכול להכיל תווי בקרה",
+  "app.error.vendor.tooLong": "היצרן לא יכול להיות ארוך מ‑{max} תווים",
+  "app.compare.field.customVendor": "היצרן שלכם",
+  "app.error.networkName.controlChars": "שם הרשת לא יכול להכיל תווי בקרה",
+  "app.error.networkName.tooLong": "שם הרשת לא יכול להיות ארוך מ‑{max} תווים",
+  "app.error.networkName.tooMany": "אפשר לתת שם ל‑{max} רשתות לכל היותר",
+  "app.table.resizeColumn": "שינוי רוחב העמודה",
+  "app.table.resizeColumnTip": "גררו כדי לשנות את הרוחב. לחצו פעמיים כדי לאפס את כל העמודות."
 }

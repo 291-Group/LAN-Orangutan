@@ -153,3 +153,84 @@ func TestNtfyPlain(t *testing.T) {
 		}
 	}
 }
+
+func TestGotifyURL(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"https://gotify.example.com/message?token=AbC123":         true,
+		"http://192.168.1.5:8080/message?token=AbC123":            true,
+		"https://example.com/gotify/message?token=AbC123":         true,
+		"https://example.com/gotify/message/?token=AbC123":        true,
+		"https://gotify.example.com/message":                      false,
+		"https://gotify.example.com/message?token=":               false,
+		"https://gotify.example.com/messages?token=AbC123":        false,
+		"https://gotify.example.com/application?token=AbC123":     false,
+		"https://hooks.slack.com/services/T/B/x":                  false,
+		"https://homeassistant.local:8123/api/webhook/message-id": false,
+	} {
+		u, _ := url.Parse(raw)
+		if got := gotifyURL(u); got != want {
+			t.Errorf("gotifyURL(%q) = %v, want %v", raw, got, want)
+		}
+	}
+}
+
+func TestGotifyPriority(t *testing.T) {
+	p := Payload{Text: "hello"}
+	for raw, want := range map[string]int{
+		"https://g.example.com/message?token=x":             gotifyDefaultPriority,
+		"https://g.example.com/message?token=x&priority=8":  8,
+		"https://g.example.com/message?token=x&priority=0":  0,
+		"https://g.example.com/message?token=x&priority=11": gotifyDefaultPriority,
+		"https://g.example.com/message?token=x&priority=-1": gotifyDefaultPriority,
+		"https://g.example.com/message?token=x&priority=hi": gotifyDefaultPriority,
+	} {
+		u, _ := url.Parse(raw)
+		m := gotifyBody(u, p)
+		if m.Priority != want || m.Message != "hello" || m.Title != "LAN Orangutan" {
+			t.Errorf("gotifyBody(%q) = %+v, want priority %d", raw, m, want)
+		}
+	}
+}
+
+func TestAppriseURL(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"http://apprise.local:8000/notify/mykey":                     true,
+		"http://apprise.local:8000/notify/mykey/":                    true,
+		"https://example.com/apprise/notify/mykey":                   true,
+		"http://apprise.local:8000/notify?urls=gotify%3A%2F%2Fx%2Fy": true,
+		"http://apprise.local:8000/notify/?urls=mailto%3A%2F%2Fx":    true,
+		"http://apprise.local:8000/notify":                           false,
+		"http://apprise.local:8000/notify/":                          false,
+		"http://apprise.local:8000/add/mykey":                        false,
+		"http://apprise.local:8000/notify/mykey/extra":               false,
+		"https://homeassistant.local:8123/api/webhook/notify":        false,
+	} {
+		u, _ := url.Parse(raw)
+		if got := appriseURL(u); got != want {
+			t.Errorf("appriseURL(%q) = %v, want %v", raw, got, want)
+		}
+	}
+}
+
+func TestAppriseFields(t *testing.T) {
+	u, _ := url.Parse("http://a.local/notify/k?tag=phones&urls=json%3A%2F%2Fh")
+	p := Payload{Event: EventMissing, Text: "gone"}
+	appriseFields(u, &p)
+	if p.Body != "gone" || p.Title != "LAN Orangutan" || p.Type != "warning" || p.Tag != "phones" || p.URLs != "json://h" {
+		t.Errorf("appriseFields = %+v", p)
+	}
+	p = Payload{Event: EventNew, Text: "hi"}
+	appriseFields(u, &p)
+	if p.Type != "info" {
+		t.Errorf("new device type = %q, want info", p.Type)
+	}
+	// Other receivers never see the Apprise fields.
+	b, _ := json.Marshal(Payload{Text: "x"})
+	var top map[string]json.RawMessage
+	_ = json.Unmarshal(b, &top)
+	for _, k := range []string{"body", "title", "type", "urls", "tag"} {
+		if _, ok := top[k]; ok {
+			t.Errorf("plain payload has %q: %s", k, b)
+		}
+	}
+}

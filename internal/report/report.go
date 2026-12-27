@@ -37,7 +37,7 @@ func NewData(devices map[string]*types.Device, stats types.DeviceStats, networkC
 	list := make([]types.Device, 0, len(devices))
 	for _, d := range devices {
 		dc := *d
-		dc.Vendor = scanner.ResolveVendor(dc.Vendor, dc.MAC)
+		dc.Vendor = scanner.DeviceVendor(&dc)
 		list = append(list, dc)
 	}
 	sort.Slice(list, func(i, j int) bool { return ipLess(list[i].IP, list[j].IP) })

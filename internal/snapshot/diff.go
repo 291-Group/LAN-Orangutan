@@ -18,8 +18,8 @@ type Diff struct {
 
 // DeviceChange is a device present in both lists whose details differ, with
 // the names of the fields that changed. Field names are the JSON names of the
-// device fields: ip, hostname, vendor, type, custom_hostname, label, group,
-// location and expected.
+// device fields: ip, hostname, vendor, type, custom_hostname, custom_vendor,
+// label, group, location and expected.
 type DeviceChange struct {
 	Before types.Device `json:"before"`
 	After  types.Device `json:"after"`
@@ -53,6 +53,7 @@ func changedFields(before, after types.Device) []string {
 	add("vendor", before.Vendor, after.Vendor)
 	add("type", before.Type, after.Type)
 	add("custom_hostname", before.CustomHostname, after.CustomHostname)
+	add("custom_vendor", before.CustomVendor, after.CustomVendor)
 	add("label", before.Label, after.Label)
 	add("group", before.Group, after.Group)
 	add("location", before.Location, after.Location)
@@ -77,6 +78,8 @@ func FieldValue(d types.Device, field string) string {
 		return d.Type
 	case "custom_hostname":
 		return d.CustomHostname
+	case "custom_vendor":
+		return d.CustomVendor
 	case "label":
 		return d.Label
 	case "group":

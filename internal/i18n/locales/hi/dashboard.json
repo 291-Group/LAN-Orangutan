@@ -23,6 +23,10 @@
   "stats.missingTitle.other": "अभी ऑफ़लाइन {count} अपेक्षित उपकरण दिखाएँ",
   "stats.missing.one": "{count} गायब",
   "stats.missing.other": "{count} गायब",
+  "stats.privateTitle.one": "निजी पते वाला {count} उपकरण दिखाएँ",
+  "stats.privateTitle.other": "निजी पते वाले {count} उपकरण दिखाएँ",
+  "stats.private.one": "{count} निजी",
+  "stats.private.other": "{count} निजी",
   "scan.live": "लाइव",
   "scan.scannedAgo": "{when} स्कैन हुआ",
   "networks.title": "नेटवर्क",
@@ -72,8 +76,10 @@
   "row.customHostnameTip": "इस उपकरण के लिए आपका दिया नाम। स्कैन में मिला: {hostname}",
   "row.noHostname": "कोई नहीं",
   "row.webUI": "वेब इंटरफ़ेस देता है",
+  "row.privateMac": "यह उपकरण निजता के लिए एक मनगढ़ंत (निजी) MAC पता इस्तेमाल करता है, जैसा ज़्यादातर फ़ोन करते हैं। अगर यह पता बदल जाए, तो यह अपने लेबल के बिना नए उपकरण के रूप में दिख सकता है।",
   "row.security": "सुरक्षा: {risks}",
   "row.unknownVendor": "अज्ञात",
+  "row.privateVendor": "निजी पता",
   "row.edit": "संपादित करें",
   "legend.label": "स्थिति के रंगों का अर्थ",
   "legend.online": "ऑनलाइन",
@@ -107,5 +113,8 @@
   "snapshots.compare": "तुलना करें",
   "scanProgress.title": "नेटवर्क स्कैन हो रहा है...",
   "footer.shortcuts": "खोजने के लिए {slash} दबाएँ • ताज़ा करने के लिए {r} • थीम बदलने के लिए {t}",
-  "backToTop": "ऊपर जाएँ"
+  "backToTop": "ऊपर जाएँ",
+  "edit.vendor": "निर्माता",
+  "row.customVendorTip": "निर्माता के लिए आपका दिया नाम। पता चला: {vendor}",
+  "networks.rename": "नेटवर्क का नाम बदलें"
 }

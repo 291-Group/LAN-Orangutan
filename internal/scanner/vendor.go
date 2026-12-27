@@ -7,10 +7,13 @@ import (
 	_ "embed"
 	"strings"
 	"sync"
+
+	"github.com/291-Group/LAN-Orangutan/internal/types"
 )
 
 // ouiData is the IEEE MAC address registry, compressed, as
-// "PREFIX<tab>Organization" lines.
+// "PREFIX<tab>Organization" lines. Prefixes are 6, 7 or 9 hex digits: the
+// IEEE's large (MA-L), medium (MA-M) and small (MA-S) blocks.
 //
 // It is embedded rather than fetched so vendor lookups work with no network
 // access, which matters for a tool often run on an isolated network.
@@ -26,10 +29,10 @@ var (
 
 // loadOUI decompresses and indexes the registry on first use.
 //
-// Parsing roughly forty thousand entries costs a few milliseconds, so it is
+// Parsing roughly fifty-four thousand entries costs a few milliseconds, so it is
 // done lazily: commands that never look up a vendor never pay for it.
 func loadOUI() {
-	ouiVendors = make(map[string]string, 40000)
+	ouiVendors = make(map[string]string, 56000)
 
 	zr, err := gzip.NewReader(bytes.NewReader(ouiData))
 	if err != nil {
@@ -76,8 +79,16 @@ func GetMACVendor(mac string) string {
 
 	ouiOnce.Do(loadOUI)
 
-	if vendor, ok := ouiVendors[normalised[:6]]; ok {
-		return vendor
+	// The most specific block wins. The IEEE splits some 6-digit blocks into
+	// 7- and 9-digit blocks owned by different companies, and the 6-digit
+	// parent of those is not listed at all.
+	for _, n := range [...]int{9, 7, 6} {
+		if len(normalised) < n {
+			continue
+		}
+		if vendor, ok := ouiVendors[normalised[:n]]; ok {
+			return vendor
+		}
 	}
 	return "Unknown"
 }
@@ -130,4 +141,13 @@ func ResolveVendor(stored, mac string) string {
 		return vendor
 	}
 	return stored
+}
+
+// DeviceVendor returns the manufacturer to display for a stored device: the
+// user's own when they set one, otherwise the detected one (see ResolveVendor).
+func DeviceVendor(d *types.Device) string {
+	if d.CustomVendor != "" {
+		return d.CustomVendor
+	}
+	return ResolveVendor(d.Vendor, d.MAC)
 }

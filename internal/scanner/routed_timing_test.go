@@ -7,10 +7,10 @@ import (
 	"time"
 )
 
-func TestNmapArgsLocalNetworkUnchanged(t *testing.T) {
+func TestNmapArgsLocalNetworkUsesFastTiming(t *testing.T) {
 	got := strings.Join(nmapArgs("192.168.1.0/24", true, time.Second, 2), " ")
-	if got != "-sn -oX - 192.168.1.0/24" {
-		t.Errorf("local network args = %q, want the plain ping sweep", got)
+	if got != "-sn -T4 -oX - 192.168.1.0/24" {
+		t.Errorf("local network args = %q, want a ping sweep at -T4", got)
 	}
 }
 

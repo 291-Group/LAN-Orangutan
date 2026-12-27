@@ -92,6 +92,7 @@
   "app.token.revoked": "Token revocado",
   "app.error.request.invalid": "Cuerpo de la solicitud no válido",
   "app.error.network.invalid": "«{value}» no es una red válida (use la forma CIDR, p. ej. 192.168.1.0/24)",
+  "app.error.network.notLocal": "«{value}» no es una red local. Desde aquí puedes escanear rangos privados de hasta /16 y las redes de este equipo; añade cualquier otra en el archivo de configuración",
   "app.error.network.required": "Falta el parámetro network",
   "app.error.ip.required": "Falta el parámetro ip",
   "app.error.action.invalid": "La acción debe ser una de: {actions}",
@@ -142,5 +143,16 @@
   "app.compare.field.label": "etiqueta",
   "app.compare.field.group": "grupo",
   "app.compare.field.location": "ubicación",
-  "app.compare.field.expected": "esperado"
+  "app.compare.field.expected": "esperado",
+  "app.edit.noVendor": "No se detectó fabricante",
+  "app.edit.vendorHintDetected": "Los escaneos nunca cambian su fabricante. Déjelo en blanco para mostrar el detectado ({vendor}).",
+  "app.edit.vendorHint": "Los escaneos nunca cambian su fabricante. Déjelo en blanco para mostrar lo que detecte un escaneo.",
+  "app.error.vendor.controlChars": "El fabricante no puede contener caracteres de control",
+  "app.error.vendor.tooLong": "El fabricante no puede tener más de {max} caracteres",
+  "app.compare.field.customVendor": "su fabricante",
+  "app.error.networkName.controlChars": "El nombre de la red no puede contener caracteres de control",
+  "app.error.networkName.tooLong": "El nombre de la red no puede tener más de {max} caracteres",
+  "app.error.networkName.tooMany": "Se pueden nombrar como máximo {max} redes",
+  "app.table.resizeColumn": "Cambiar el ancho de la columna",
+  "app.table.resizeColumnTip": "Arrastre para cambiar el ancho. Haga doble clic para restablecer todas las columnas."
 }

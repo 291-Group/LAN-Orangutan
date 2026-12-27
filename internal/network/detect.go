@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"runtime"
 	"strconv"
@@ -473,4 +474,55 @@ func ParsePortRange(rangeStr string) (start, end int, err error) {
 	}
 
 	return startPort, endPort, nil
+}
+
+// localRanges are the address blocks a home or office network lives in:
+// private IPv4 (RFC 1918), carrier-grade NAT (also Tailscale's 100.64/10),
+// IPv4 link-local, and IPv6 unique-local and link-local.
+var localRanges = []netip.Prefix{
+	netip.MustParsePrefix("10.0.0.0/8"),
+	netip.MustParsePrefix("172.16.0.0/12"),
+	netip.MustParsePrefix("192.168.0.0/16"),
+	netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("169.254.0.0/16"),
+	netip.MustParsePrefix("fc00::/7"),
+	netip.MustParsePrefix("fe80::/10"),
+}
+
+// IsLocalScanTarget reports whether cidr is reasonable to scan when someone
+// asks from the dashboard or API: inside one of known (the networks this
+// machine is on, plus any in the config file), or a private range no larger
+// than a /16 (IPv4) or /64 (IPv6). Anything else, such as a public range or
+// 0.0.0.0/0, would have this machine probe the internet from its owner's
+// address. Ranges like that can still be listed in the config file, which
+// only the machine's owner can edit.
+func IsLocalScanTarget(cidr string, known []string) bool {
+	p, err := netip.ParsePrefix(strings.TrimSpace(cidr))
+	if err != nil {
+		return false
+	}
+	p = p.Masked()
+	for _, k := range known {
+		kp, err := netip.ParsePrefix(strings.TrimSpace(k))
+		if err != nil {
+			continue
+		}
+		kp = kp.Masked()
+		if kp.Addr().Is4() == p.Addr().Is4() && kp.Bits() <= p.Bits() && kp.Contains(p.Addr()) {
+			return true
+		}
+	}
+	maxSize := 16
+	if p.Addr().Is6() {
+		maxSize = 64
+	}
+	if p.Bits() < maxSize {
+		return false
+	}
+	for _, l := range localRanges {
+		if l.Addr().Is4() == p.Addr().Is4() && l.Bits() <= p.Bits() && l.Contains(p.Addr()) {
+			return true
+		}
+	}
+	return false
 }

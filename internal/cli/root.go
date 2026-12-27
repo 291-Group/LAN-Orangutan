@@ -9,7 +9,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/291-Group/LAN-Orangutan/internal/config"
-	"github.com/291-Group/LAN-Orangutan/internal/notify"
 	"github.com/291-Group/LAN-Orangutan/internal/storage"
 )
 
@@ -104,10 +103,6 @@ func initConfig() {
 	// Environment variables override the file, so containers can be configured
 	// without mounting one.
 	cfg.ApplyEnv()
-
-	// The webhook User-Agent carries the version. It is final once every
-	// package has initialised, which is the case by the time this runs.
-	notify.Version = Version
 }
 
 // openStore opens the device list and the settings overrides in the data

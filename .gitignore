@@ -10,6 +10,8 @@ orangutan-*
 !package.json
 # The interface translations are source, compiled into the binary.
 !internal/i18n/locales/**/*.json
+# The web app manifest is source too, served from /static.
+!internal/web/static/manifest.json
 
 # Config with secrets
 config.ini

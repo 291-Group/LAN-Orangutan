@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -87,6 +88,10 @@ type Authenticator struct {
 
 	sessions map[string]time.Time // token -> expiry
 	attempts map[string]*attemptRecord
+
+	// trustedProxies are the reverse proxies whose X-Forwarded-For and
+	// X-Forwarded-Proto are believed. See SetTrustedProxies.
+	trustedProxies []netip.Prefix
 }
 
 type attemptRecord struct {
@@ -284,17 +289,18 @@ func (a *Authenticator) Login(remoteAddr, password string) (string, bool) {
 		return "", false
 	}
 
+	// The attempt is counted before the password is checked, not after.
+	// Checking takes bcrypt's deliberate ~50 ms; counting afterwards let a
+	// burst of parallel requests all pass the lockout test before the first
+	// failure was recorded, so one burst got hundreds of guesses instead of
+	// maxAttempts. A correct password clears the count.
 	key := clientKey(remoteAddr)
-	if a.lockedOut(key) {
+	hash, ok := a.reserveAttempt(key)
+	if !ok {
 		return "", false
 	}
 
-	a.mu.Lock()
-	hash := append([]byte(nil), a.hash...)
-	a.mu.Unlock()
-
 	if bcrypt.CompareHashAndPassword(hash, []byte(password)) != nil {
-		a.recordFailure(key)
 		return "", false
 	}
 
@@ -346,7 +352,7 @@ func (a *Authenticator) SetCookie(w http.ResponseWriter, r *http.Request, token 
 		Path:     "/",
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   r.TLS != nil,
+		Secure:   a.IsHTTPS(r),
 		MaxAge:   int(a.sessionTTL.Seconds()),
 	})
 }
@@ -359,7 +365,7 @@ func (a *Authenticator) ClearCookie(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   r.TLS != nil,
+		Secure:   a.IsHTTPS(r),
 		MaxAge:   -1,
 	})
 }
@@ -385,17 +391,36 @@ func (a *Authenticator) lockedOut(key string) bool {
 	return rec.count >= maxAttempts
 }
 
-func (a *Authenticator) recordFailure(key string) {
+// reserveAttempt counts one login attempt for key and returns the password
+// hash to check it against, or false when key is already locked out. Doing
+// both under one lock is what stops parallel requests slipping past the limit.
+func (a *Authenticator) reserveAttempt(key string) ([]byte, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
 	now := time.Now()
+	a.pruneAttemptsLocked(now)
 	rec, ok := a.attempts[key]
 	if !ok || now.After(rec.resets) {
-		a.attempts[key] = &attemptRecord{count: 1, resets: now.Add(attemptWindow)}
-		return
+		rec = &attemptRecord{resets: now.Add(attemptWindow)}
+		a.attempts[key] = rec
+	}
+	if rec.count >= maxAttempts {
+		return nil, false
 	}
 	rec.count++
+	return append([]byte(nil), a.hash...), true
+}
+
+// pruneAttemptsLocked forgets lockout records whose window has passed, so
+// attempts from many addresses cannot grow the map without bound. Callers
+// must hold a.mu.
+func (a *Authenticator) pruneAttemptsLocked(now time.Time) {
+	for key, rec := range a.attempts {
+		if now.After(rec.resets) {
+			delete(a.attempts, key)
+		}
+	}
 }
 
 // pruneSessionsLocked drops expired sessions so the map does not grow without
@@ -409,14 +434,24 @@ func (a *Authenticator) pruneSessionsLocked() {
 	}
 }
 
-// clientKey reduces a remote address to the host portion, so that a client
-// cannot dodge the login rate limit by using a fresh source port.
+// clientKey reduces a remote address to what one client controls, so the
+// login limit cannot be dodged by switching source port or, on IPv6, by
+// switching to another address in the same /64: a single home connection is
+// normally given a whole /64 and can use any address in it.
 func clientKey(remoteAddr string) string {
-	host, _, err := net.SplitHostPort(remoteAddr)
-	if err != nil {
-		return remoteAddr
+	host := remoteAddr
+	if h, _, err := net.SplitHostPort(remoteAddr); err == nil {
+		host = h
 	}
-	return host
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return host
+	}
+	addr = addr.Unmap()
+	if addr.Is6() {
+		return netip.PrefixFrom(addr, 64).Masked().String()
+	}
+	return addr.String()
 }
 
 // newToken returns a cryptographically random session token.

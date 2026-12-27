@@ -23,6 +23,10 @@
   "stats.missingTitle.other": "Afficher les {count} appareils attendus actuellement hors ligne",
   "stats.missing.one": "{count} manquant",
   "stats.missing.other": "{count} manquants",
+  "stats.privateTitle.one": "Afficher {count} appareil utilisant une adresse privée",
+  "stats.privateTitle.other": "Afficher les {count} appareils utilisant une adresse privée",
+  "stats.private.one": "{count} privée",
+  "stats.private.other": "{count} privées",
   "scan.live": "En direct",
   "scan.scannedAgo": "scanné {when}",
   "networks.title": "Réseaux",
@@ -72,8 +76,10 @@
   "row.customHostnameTip": "Votre nom pour cet appareil. Scanné : {hostname}",
   "row.noHostname": "aucun",
   "row.webUI": "Propose une interface web",
+  "row.privateMac": "Cet appareil utilise une adresse MAC inventée (privée), comme la plupart des téléphones, pour protéger la vie privée. Si elle change, il peut réapparaître comme un nouvel appareil, sans son étiquette.",
   "row.security": "Sécurité : {risks}",
   "row.unknownVendor": "Inconnu",
+  "row.privateVendor": "Adresse privée",
   "row.edit": "Modifier",
   "legend.label": "Signification des couleurs de statut",
   "legend.online": "En ligne",
@@ -107,5 +113,8 @@
   "snapshots.compare": "Comparer",
   "scanProgress.title": "Scan du réseau...",
   "footer.shortcuts": "Appuyez sur {slash} pour rechercher • {r} pour actualiser • {t} pour changer de thème",
-  "backToTop": "Haut de page"
+  "backToTop": "Haut de page",
+  "edit.vendor": "Fabricant",
+  "row.customVendorTip": "Votre nom pour le fabricant. Détecté : {vendor}",
+  "networks.rename": "Renommer le réseau"
 }

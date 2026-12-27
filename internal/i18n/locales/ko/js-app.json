@@ -82,6 +82,7 @@
   "app.token.revoked": "토큰을 폐기했습니다",
   "app.error.request.invalid": "요청 본문이 올바르지 않습니다",
   "app.error.network.invalid": "\"{value}\"은(는) 올바른 네트워크가 아닙니다 (CIDR 형식 사용, 예: 192.168.1.0/24)",
+  "app.error.network.notLocal": "\"{value}\"은(는) 로컬 네트워크가 아닙니다. 여기서는 /16 이하의 사설 범위와 이 컴퓨터가 연결된 네트워크만 스캔할 수 있습니다. 그 외의 네트워크는 설정 파일에 추가하세요",
   "app.error.network.required": "network 매개변수가 필요합니다",
   "app.error.ip.required": "ip 매개변수가 필요합니다",
   "app.error.action.invalid": "action은 다음 중 하나여야 합니다: {actions}",
@@ -131,5 +132,16 @@
   "app.compare.field.label": "라벨",
   "app.compare.field.group": "그룹",
   "app.compare.field.location": "위치",
-  "app.compare.field.expected": "예상 기기"
+  "app.compare.field.expected": "예상 기기",
+  "app.edit.noVendor": "감지된 제조사 없음",
+  "app.edit.vendorHintDetected": "스캔해도 직접 지정한 제조사는 바뀌지 않습니다. 비워 두면 감지된 제조사({vendor})가 표시됩니다.",
+  "app.edit.vendorHint": "스캔해도 직접 지정한 제조사는 바뀌지 않습니다. 비워 두면 스캔에서 감지한 제조사가 표시됩니다.",
+  "app.error.vendor.controlChars": "제조사에는 제어 문자를 쓸 수 없습니다",
+  "app.error.vendor.tooLong": "제조사는 {max}자를 넘을 수 없습니다",
+  "app.compare.field.customVendor": "직접 지정한 제조사",
+  "app.error.networkName.controlChars": "네트워크 이름에는 제어 문자를 쓸 수 없습니다",
+  "app.error.networkName.tooLong": "네트워크 이름은 {max}자를 넘을 수 없습니다",
+  "app.error.networkName.tooMany": "이름을 지정할 수 있는 네트워크는 최대 {max}개입니다",
+  "app.table.resizeColumn": "열 너비 조정",
+  "app.table.resizeColumnTip": "끌어서 너비를 조정합니다. 두 번 클릭하면 모든 열이 원래대로 돌아갑니다."
 }

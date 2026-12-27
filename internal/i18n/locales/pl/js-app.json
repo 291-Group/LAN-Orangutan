@@ -102,6 +102,7 @@
   "app.token.revoked": "Unieważniono token",
   "app.error.request.invalid": "nieprawidłowa treść żądania",
   "app.error.network.invalid": "„{value}” nie jest prawidłową siecią (użyj zapisu CIDR, np. 192.168.1.0/24)",
+  "app.error.network.notLocal": "„{value}” nie jest siecią lokalną. Stąd można skanować prywatne zakresy do /16 i sieci tego komputera; inne dodaj w pliku konfiguracyjnym",
   "app.error.network.required": "wymagany parametr network",
   "app.error.ip.required": "wymagany parametr ip",
   "app.error.action.invalid": "action musi mieć jedną z wartości: {actions}",
@@ -153,5 +154,16 @@
   "app.compare.field.label": "etykieta",
   "app.compare.field.group": "grupa",
   "app.compare.field.location": "lokalizacja",
-  "app.compare.field.expected": "oczekiwane"
+  "app.compare.field.expected": "oczekiwane",
+  "app.edit.noVendor": "Nie wykryto producenta",
+  "app.edit.vendorHintDetected": "Skanowanie nigdy nie zmienia Twojego producenta. Zostaw puste, aby pokazać wykrytego ({vendor}).",
+  "app.edit.vendorHint": "Skanowanie nigdy nie zmienia Twojego producenta. Zostaw puste, aby pokazać tego, którego wykryje skanowanie.",
+  "app.error.vendor.controlChars": "producent nie może zawierać znaków sterujących",
+  "app.error.vendor.tooLong": "nazwa producenta jest za długa (limit znaków: {max})",
+  "app.compare.field.customVendor": "twój producent",
+  "app.error.networkName.controlChars": "nazwa sieci nie może zawierać znaków sterujących",
+  "app.error.networkName.tooLong": "nazwa sieci jest za długa (limit znaków: {max})",
+  "app.error.networkName.tooMany": "można nazwać najwyżej tyle sieci: {max}",
+  "app.table.resizeColumn": "Zmień szerokość kolumny",
+  "app.table.resizeColumnTip": "Przeciągnij, aby zmienić szerokość. Kliknij dwukrotnie, aby przywrócić wszystkie kolumny."
 }

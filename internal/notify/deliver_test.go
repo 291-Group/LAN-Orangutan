@@ -94,9 +94,6 @@ func TestSendPostsJSON(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	Version = "9.9.9"
-	defer func() { Version = "" }()
-
 	res := fastNotifier().Send(context.Background(), srv.URL+"/hook", samplePayload(), 3)
 	if !res.Success || res.Status != 200 {
 		t.Fatalf("want success, got %+v", res)
@@ -104,7 +101,7 @@ func TestSendPostsJSON(t *testing.T) {
 	if gotCT != "application/json" {
 		t.Errorf("Content-Type = %q", gotCT)
 	}
-	if gotUA != "LAN-Orangutan/9.9.9" {
+	if gotUA != "LAN-Orangutan" {
 		t.Errorf("User-Agent = %q", gotUA)
 	}
 	if gotBody["event"] != EventNew || gotBody["text"] == "" {
@@ -230,6 +227,57 @@ func TestSendTelegramAndNtfyBodies(t *testing.T) {
 	}
 	if !strings.HasPrefix(ct, "text/plain") || string(body) != samplePayload().Text || title == "" {
 		t.Errorf("ntfy: Content-Type %q, Title %q, body %q", ct, title, body)
+	}
+}
+
+// A Gotify server gets its own body, since it rejects one without "message".
+func TestSendGotifyBody(t *testing.T) {
+	var body []byte
+	var ct, query string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ = io.ReadAll(r.Body)
+		ct = r.Header.Get("Content-Type")
+		query = r.URL.RawQuery
+	}))
+	defer srv.Close()
+
+	res := fastNotifier().Send(context.Background(), srv.URL+"/message?token=AppToken1", samplePayload(), 1)
+	if !res.Success {
+		t.Fatalf("gotify: %+v", res)
+	}
+	var m map[string]interface{}
+	if err := json.Unmarshal(body, &m); err != nil {
+		t.Fatalf("gotify body is not JSON: %s", body)
+	}
+	if m["message"] != samplePayload().Text || m["title"] != "LAN Orangutan" || m["priority"] != float64(gotifyDefaultPriority) {
+		t.Errorf("gotify body = %s", body)
+	}
+	if _, ok := m["event"]; ok {
+		t.Errorf("gotify body should not carry the generic fields: %s", body)
+	}
+	if ct != "application/json" || query != "token=AppToken1" {
+		t.Errorf("gotify: Content-Type %q, query %q", ct, query)
+	}
+}
+
+// An Apprise API server gets body and title on top of the usual fields.
+func TestSendAppriseBody(t *testing.T) {
+	var body []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ = io.ReadAll(r.Body)
+	}))
+	defer srv.Close()
+
+	res := fastNotifier().Send(context.Background(), srv.URL+"/notify/mykey?tag=all", samplePayload(), 1)
+	if !res.Success {
+		t.Fatalf("apprise: %+v", res)
+	}
+	var m map[string]interface{}
+	if err := json.Unmarshal(body, &m); err != nil {
+		t.Fatalf("apprise body is not JSON: %s", body)
+	}
+	if m["body"] != samplePayload().Text || m["title"] != "LAN Orangutan" || m["tag"] != "all" || m["event"] == nil {
+		t.Errorf("apprise body = %s", body)
 	}
 }
 

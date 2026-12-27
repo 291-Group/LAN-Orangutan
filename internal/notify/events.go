@@ -130,14 +130,23 @@ func Detect(before, after map[string]*types.Device, beforeAt, afterAt time.Time)
 			continue
 		}
 		prior := before[ip]
+		// DHCP hands addresses out again: a different MAC at a known address is
+		// a different device, not the one that was there.
+		if prior != nil && cur.MAC != "" && prior.MAC != "" && !strings.EqualFold(prior.MAC, cur.MAC) {
+			prior = nil
+		}
 
+		known := prior != nil
 		if prior == nil {
-			if old := movedFrom(cur, before); old != "" {
-				prior = before[old]
+			if old := movedFrom(cur, before, beforeAt); old != "" {
+				known = true
+				if p := before[old]; p != nil && strings.EqualFold(p.MAC, cur.MAC) {
+					prior = p
+				}
 				changes = append(changes, Change{Event: EventMoved, Device: *cur, PreviousIP: old, Time: afterAt})
 			}
 		}
-		if prior == nil {
+		if !known {
 			changes = append(changes, Change{Event: EventNew, Device: *cur, Time: afterAt})
 		}
 		// Unexpected means "came online", so a device that was already online
@@ -159,22 +168,26 @@ func ephemeral(d *types.Device) bool {
 	if ip == nil || ip.To4() != nil || d.MAC == "" {
 		return false
 	}
-	hw, err := net.ParseMAC(d.MAC)
-	return err == nil && len(hw) > 0 && hw[0]&0x02 != 0
+	return types.PrivateMAC(d.MAC)
 }
 
 // movedFrom returns the IP a device moved away from during the scan, or "".
-// Storage records a move by appending the old address to the device's history
-// and deleting the old entry, so a device at a new IP whose latest history
-// entry is an address that held the same MAC before the scan has moved.
-func movedFrom(cur *types.Device, before map[string]*types.Device) string {
+// Storage records a move by appending the old address to the device's history.
+// The device moved if that address held the same MAC before the scan, or if
+// the move was recorded during this scan (since is when it started): a device
+// that was away while another took its address comes back that way, as do
+// two devices that swapped addresses.
+func movedFrom(cur *types.Device, before map[string]*types.Device, since time.Time) string {
 	n := len(cur.AddressHistory)
 	if n == 0 || cur.MAC == "" {
 		return ""
 	}
-	old := cur.AddressHistory[n-1].IP
-	if prev := before[old]; prev != nil && strings.EqualFold(prev.MAC, cur.MAC) {
-		return old
+	last := cur.AddressHistory[n-1]
+	if prev := before[last.IP]; prev != nil && strings.EqualFold(prev.MAC, cur.MAC) {
+		return last.IP
+	}
+	if !since.IsZero() && !last.ChangedAt.Before(since) {
+		return last.IP
 	}
 	return ""
 }

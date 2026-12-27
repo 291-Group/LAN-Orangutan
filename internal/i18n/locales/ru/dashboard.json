@@ -33,6 +33,12 @@
   "stats.missing.one": "пропало: {count}",
   "stats.missing.few": "пропало: {count}",
   "stats.missing.many": "пропало: {count}",
+  "stats.privateTitle.one": "Показать {count} устройство с частным адресом",
+  "stats.privateTitle.few": "Показать {count} устройства с частным адресом",
+  "stats.privateTitle.many": "Показать {count} устройств с частным адресом",
+  "stats.private.one": "частный адрес: {count}",
+  "stats.private.few": "частный адрес: {count}",
+  "stats.private.many": "частный адрес: {count}",
   "scan.live": "Вживую",
   "scan.scannedAgo": "просканировано {when}",
   "networks.title": "Сети",
@@ -84,8 +90,10 @@
   "row.customHostnameTip": "Ваше имя для этого устройства. Из сканирования: {hostname}",
   "row.noHostname": "нет",
   "row.webUI": "Есть веб-интерфейс",
+  "row.privateMac": "Это устройство использует вымышленный (частный) MAC-адрес ради конфиденциальности, как и большинство телефонов. Если адрес изменится, оно может появиться как новое устройство, без своей метки.",
   "row.security": "Безопасность: {risks}",
   "row.unknownVendor": "Неизвестно",
+  "row.privateVendor": "Частный адрес",
   "row.edit": "Изменить",
   "legend.label": "Что означают цвета статуса",
   "legend.online": "В сети",
@@ -119,5 +127,8 @@
   "snapshots.compare": "Сравнить",
   "scanProgress.title": "Сканирование сети...",
   "footer.shortcuts": "Нажмите {slash} для поиска • {r} для обновления • {t} для смены темы",
-  "backToTop": "Наверх"
+  "backToTop": "Наверх",
+  "edit.vendor": "Производитель",
+  "row.customVendorTip": "Ваше название производителя. Определено: {vendor}",
+  "networks.rename": "Переименовать сеть"
 }

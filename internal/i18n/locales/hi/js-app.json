@@ -92,6 +92,7 @@
   "app.token.revoked": "टोकन रद्द किया गया",
   "app.error.request.invalid": "अनुरोध की सामग्री अमान्य है",
   "app.error.network.invalid": "\"{value}\" मान्य नेटवर्क नहीं है (CIDR रूप में लिखें, जैसे 192.168.1.0/24)",
+  "app.error.network.notLocal": "\"{value}\" स्थानीय नेटवर्क नहीं है। यहाँ से /16 तक की निजी रेंज और इस मशीन के नेटवर्क ही स्कैन किए जा सकते हैं; किसी अन्य को कॉन्फ़िग फ़ाइल में जोड़ें",
   "app.error.network.required": "network पैरामीटर आवश्यक है",
   "app.error.ip.required": "ip पैरामीटर आवश्यक है",
   "app.error.action.invalid": "action इनमें से एक होना चाहिए: {actions}",
@@ -142,5 +143,16 @@
   "app.compare.field.label": "लेबल",
   "app.compare.field.group": "समूह",
   "app.compare.field.location": "स्थान",
-  "app.compare.field.expected": "अपेक्षित"
+  "app.compare.field.expected": "अपेक्षित",
+  "app.edit.noVendor": "कोई निर्माता नहीं मिला",
+  "app.edit.vendorHintDetected": "स्कैन आपका दिया निर्माता कभी नहीं बदलते। पता चला निर्माता ({vendor}) दिखाने के लिए खाली छोड़ें।",
+  "app.edit.vendorHint": "स्कैन आपका दिया निर्माता कभी नहीं बदलते। स्कैन में जो भी निर्माता मिले, उसे दिखाने के लिए खाली छोड़ें।",
+  "app.error.vendor.controlChars": "निर्माता में नियंत्रण वर्ण नहीं हो सकते",
+  "app.error.vendor.tooLong": "निर्माता {max} अक्षरों से लंबा नहीं हो सकता",
+  "app.compare.field.customVendor": "आपका निर्माता",
+  "app.error.networkName.controlChars": "नेटवर्क के नाम में नियंत्रण वर्ण नहीं हो सकते",
+  "app.error.networkName.tooLong": "नेटवर्क का नाम {max} अक्षरों से लंबा नहीं हो सकता",
+  "app.error.networkName.tooMany": "ज़्यादा से ज़्यादा {max} नेटवर्क को नाम दिया जा सकता है",
+  "app.table.resizeColumn": "कॉलम की चौड़ाई बदलें",
+  "app.table.resizeColumnTip": "चौड़ाई बदलने के लिए खींचें। सभी कॉलम पहले जैसे करने के लिए डबल-क्लिक करें।"
 }

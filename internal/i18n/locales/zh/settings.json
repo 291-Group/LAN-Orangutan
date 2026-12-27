@@ -69,7 +69,7 @@
   "storage.maxDevicesHelp": "列表超过此数量时，最久未出现的设备会最先被移除（带标签、分组、备注的设备和在线设备会保留）。0 表示不设上限。默认：{default}。",
   "storage.help": "更改立即生效：调低这些值可能会立即移除过时的设备。保存在此实例中，而不是您的配置文件中。",
   "notifications.title": "通知",
-  "notifications.help": "当设备出现、缺失或地址变动时收到消息。Telegram、Discord、Slack、ntfy 和 Home Assistant 只需粘贴各自的 Webhook URL 即可使用。",
+  "notifications.help": "当设备出现、缺失或地址变动时收到消息。Telegram、Discord、Slack、ntfy、Gotify、Apprise 和 Home Assistant 只需粘贴各自的 Webhook URL 即可使用。",
   "notifications.yours": "Webhook 列表",
   "notifications.url": "Webhook URL",
   "notifications.urlHelp": "Webhook URL 通常包含密钥，因此保存后只显示地址的开头部分。",

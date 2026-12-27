@@ -8,6 +8,9 @@
     <title>{{t $.Lang "dashboard.pageTitle"}}</title>
     <link rel="stylesheet" href="/static/style.css?v={{.Version}}">
     <link rel="icon" type="image/svg+xml" href="/static/orangutan.svg">
+    <link rel="manifest" href="/static/manifest.json">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/icon-180.png">
+    <meta name="theme-color" content="#ffffff">
 </head>
 <body>
     <noscript>
@@ -144,6 +147,12 @@ orangutan export out.csv</code></pre>
                         {{tn $.Lang "dashboard.stats.missing" .Missing}}
                     </span>
                     {{end}}
+                    {{if .Private}}
+                    <span class="stat-chip stat-chip-info stat-chip-filter" data-filter="private" role="button" tabindex="0" title="{{tn $.Lang "dashboard.stats.privateTitle" .Private}}">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><path d="m3 3 18 18"/></svg>
+                        {{tn $.Lang "dashboard.stats.private" .Private}}
+                    </span>
+                    {{end}}
                     {{if or .ContinuousScan .LastScanAt}}
                     <span class="stat-scan">
                         <span class="live-indicator"><span class="live-dot"></span>{{t $.Lang "dashboard.scan.live"}}</span>{{if .LastScanAt}}<span class="live-sep">&middot;</span><span class="scan-when">{{$p := tparts $.Lang "dashboard.scan.scannedAgo" "when"}}{{index $p 0}}<span data-relative-time="{{.LastScanUnix}}">{{.LastScanAgo}}</span>{{index $p 1}}</span>{{end}}
@@ -164,12 +173,20 @@ orangutan export out.csv</code></pre>
                 <div class="net-card">
                     <div class="net-card-top">
                         <span class="net-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14 0"/><path d="M8.5 16.1a6 6 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 20 0"/><line x1="12" y1="19.5" x2="12.01" y2="19.5"/></svg></span>
-                        <span class="net-name">{{.FriendlyName}}</span>
-                        {{if .IsIPv6}}<span class="net-tag">IPv6</span>{{end}}
+                        {{/* The name is the rename button. A long name wraps between
+                             words beside the badge, and the pencil drawn after it
+                             stays with the last word. A span with a button role,
+                             not a <button>, because a button is laid out as a box
+                             of its own and could not share a line with that glue. */}}
+                        <span class="net-name"><span role="button" tabindex="0" class="net-rename" data-cidr="{{.CIDR}}" data-name="{{.Name}}" onclick="renameNetwork(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();renameNetwork(this)}" aria-description="{{t $.Lang "dashboard.networks.rename"}}" data-tip="{{t $.Lang "dashboard.networks.rename"}}"><span class="net-name-text" data-auto="{{.FriendlyName}}">{{if .Name}}{{.Name}}{{else}}{{.FriendlyName}}{{end}}</span></span></span>
                         <span class="status-badge online">{{t $.Lang "dashboard.networks.active"}}</span>
                     </div>
                     <div class="net-meta">
                         <span class="net-mono">{{.CIDR}}</span>
+                        {{/* The IPv6 tag sits with the address it describes, which
+                             leaves the top row the same on every card and gives
+                             the name the room it needs (#61). */}}
+                        {{if .IsIPv6}}<span class="net-tag">IPv6</span>{{end}}
                         <span class="net-sep">&middot;</span>
                         <span>{{.Interface}}</span>
                     </div>
@@ -288,7 +305,10 @@ orangutan export out.csv</code></pre>
                             data-hostname-scanned="{{.Hostname}}"
                             data-custom-hostname="{{.CustomHostname}}"
                             data-mac="{{lower .MAC}}"
-                            data-vendor="{{lower .Vendor}}"
+                            data-vendor="{{lower .Vendor}} {{lower .DetectedVendor}}"
+                            data-vendor-display="{{lower .Vendor}}"
+                            data-vendor-detected="{{.DetectedVendor}}"
+                            data-custom-vendor="{{.CustomVendor}}"
                             data-type="{{lower .Type}}"
                             data-type-original="{{.Type}}"
                             data-custom-type="{{if .CustomType}}1{{else}}0{{end}}"
@@ -303,6 +323,7 @@ orangutan export out.csv</code></pre>
                             data-expected="{{if .Expected}}1{{end}}"
                             data-unexpected="{{if and .IsOnline (not .Expected)}}1{{end}}"
                             data-missing="{{if and .Expected (not .IsOnline)}}1{{end}}"
+                            data-private="{{if .HasPrivateMAC}}1{{end}}"
                             data-lastseen="{{.LastSeenUnix}}">
                             <td data-label="{{t $.Lang "dashboard.table.status"}}">
                                 <span class="status-indicator {{.StatusClass}}"></span>
@@ -319,7 +340,7 @@ orangutan export out.csv</code></pre>
                             <td class="mac-cell{{if not .MAC}} cell-empty{{end}}" data-label="{{t $.Lang "dashboard.table.macAddress"}}" data-copy="{{.MAC}}">
                                 {{if .MAC}}{{.MAC}}{{else}}<span style="color:var(--text-muted)">-</span>{{end}}
                             </td>
-                            <td class="vendor-cell" data-label="{{t $.Lang "dashboard.table.vendor"}}" data-copy="{{.Vendor}}">{{if .Vendor}}{{.Vendor}}{{else}}<span style="color:var(--text-muted)">{{t $.Lang "dashboard.row.unknownVendor"}}</span>{{end}}</td>
+                            <td class="vendor-cell" data-label="{{t $.Lang "dashboard.table.vendor"}}" data-copy="{{.Vendor}}">{{if .HasPrivateMAC}}<span class="private-indicator" data-tip="{{t $.Lang "dashboard.row.privateMac"}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><path d="m3 3 18 18"/></svg></span>{{end}}{{if .Vendor}}{{.Vendor}}{{else if .HasPrivateMAC}}<span style="color:var(--text-muted)">{{t $.Lang "dashboard.row.privateVendor"}}</span>{{else}}<span style="color:var(--text-muted)">{{t $.Lang "dashboard.row.unknownVendor"}}</span>{{end}}{{if .CustomVendor}}<span class="custom-hostname-indicator" data-tip="{{t $.Lang "dashboard.row.customVendorTip" "vendor" (or .DetectedVendor (t $.Lang "dashboard.row.unknownVendor"))}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>{{end}}</td>
                             <td class="label-cell{{if not (or .Label .Notes)}} cell-empty{{end}}" data-label="{{t $.Lang "dashboard.table.label"}}">{{.Label}}{{if .Notes}}<span class="notes-indicator" data-tip="{{.Notes}}"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg></span>{{end}}</td>
                             <td data-label="{{t $.Lang "dashboard.table.group"}}">
                                 <select class="group-select" data-ip="{{.IP}}" onchange="updateDeviceGroup(this)">
@@ -384,11 +405,17 @@ orangutan export out.csv</code></pre>
                     <div class="form-group">
                         <label>{{t $.Lang "dashboard.edit.label"}}</label>
                         <input type="text" id="edit-label" name="label" class="input" placeholder="{{t $.Lang "dashboard.edit.labelPlaceholder"}}">
+                        <small id="edit-private-hint" class="form-hint" hidden>{{t $.Lang "dashboard.row.privateMac"}}</small>
                     </div>
                     <div class="form-group">
                         <label>{{t $.Lang "dashboard.edit.hostname"}}</label>
                         <input type="text" id="edit-hostname" name="custom_hostname" class="input" maxlength="253">
                         <small id="edit-hostname-hint" class="form-hint"></small>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-vendor">{{t $.Lang "dashboard.edit.vendor"}}</label>
+                        <input type="text" id="edit-vendor" name="custom_vendor" class="input" maxlength="100" autocomplete="off">
+                        <small id="edit-vendor-hint" class="form-hint"></small>
                     </div>
                     <div class="form-group">
                         <label>{{t $.Lang "dashboard.edit.deviceType"}}</label>

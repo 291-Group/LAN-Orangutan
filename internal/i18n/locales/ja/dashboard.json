@@ -13,6 +13,8 @@
   "stats.unexpected.other": "想定外 {count} 台",
   "stats.missingTitle.other": "想定内なのに現在オフラインのデバイス {count} 台を表示",
   "stats.missing.other": "不在 {count} 台",
+  "stats.privateTitle.other": "プライベートアドレスのデバイス {count} 台を表示",
+  "stats.private.other": "プライベート {count} 台",
   "scan.live": "ライブ",
   "scan.scannedAgo": "スキャン: {when}",
   "networks.title": "ネットワーク",
@@ -60,8 +62,10 @@
   "row.customHostnameTip": "このデバイスに付けた名前。スキャン結果: {hostname}",
   "row.noHostname": "なし",
   "row.webUI": "ウェブ画面あり",
+  "row.privateMac": "このデバイスは、多くのスマートフォンと同じく、プライバシー保護のために架空の（プライベート）MAC アドレスを使っています。アドレスが変わると、ラベルのない新しいデバイスとして表示されることがあります。",
   "row.security": "セキュリティ: {risks}",
   "row.unknownVendor": "不明",
+  "row.privateVendor": "プライベートアドレス",
   "row.edit": "編集",
   "legend.label": "状態の色の意味",
   "legend.online": "オンライン",
@@ -95,5 +99,8 @@
   "snapshots.compare": "比較",
   "scanProgress.title": "ネットワークをスキャン中...",
   "footer.shortcuts": "{slash} で検索 • {r} で更新 • {t} でテーマ切り替え",
-  "backToTop": "トップへ戻る"
+  "backToTop": "トップへ戻る",
+  "edit.vendor": "メーカー",
+  "row.customVendorTip": "メーカーに付けた名前。検出結果: {vendor}",
+  "networks.rename": "ネットワーク名を変更"
 }

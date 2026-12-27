@@ -38,16 +38,19 @@ By [291 Group](https://291group.com)
 - IPv4 and IPv6, with a device seen on both shown once<br>
 - Password protected, with a password you set the first time you open it<br>
 - Label, group, and add notes to devices, with your own group names and locations<br>
-- Rename a device's hostname or set its type yourself, and scans keep your choice<br>
+- Labels and notes follow a device by its MAC address when it gets a new IP, even when devices swap addresses<br>
+- Rename a device's hostname or vendor, or set its type yourself, and scans keep your choice<br>
+- Give your networks your own names, like "Home Network" or "Garage VLAN"<br>
 - Save a snapshot of your network and compare it later to see what changed<br>
 - Mark the devices you expect, and get told when something new appears or something goes missing<br>
-- Notifications by webhook to Telegram, Discord, Slack, ntfy, Home Assistant or anything that takes JSON<br>
+- See which devices use a private (randomized) MAC address, which some phones change, so you know which labels may not stick<br>
+- Notifications by webhook to Telegram, Discord, Slack, ntfy, Gotify, Apprise, Home Assistant or anything that takes JSON<br>
 - Back up and restore everything, or export a shareable HTML report of your network<br>
 - Change scanning and network settings from the Settings page, no config file needed<br>
 - Multi-network support, with faster scans of networks reached through a router or VPN, tuned automatically<br>
 - Tailscale integration - connect, disconnect, and discover tailnet peers from inside the app<br>
 - Live scan progress you can cancel<br>
-- Modern web dashboard with light/dark mode<br>
+- Modern web dashboard with light/dark mode, and table columns you can resize<br>
 - Full CLI with JSON output, able to do everything the web interface can<br>
 - REST API with tokens, for scripts, dashboards and agents<br>
 - Available in 16 languages, including Arabic and Hebrew right to left<br>
@@ -63,7 +66,7 @@ Grab the latest release of LAN Orangutan for your platform from [GitHub Releases
 ### Package managers
 
 ```bash
-# macOS (Homebrew)
+# macOS and Linux (Homebrew)
 brew install lan-orangutan
 
 # Windows (Scoop)
@@ -211,11 +214,13 @@ orangutan list --format json           # JSON output
 orangutan list --format csv            # Same columns as "orangutan export"
 orangutan list --type Printer          # Only one device type
 orangutan list --group Family          # Only one group
+orangutan list --private               # Only devices using a private MAC address
 
 # Edit a device (anything the web edit dialog can change)
 orangutan device show 192.168.1.20
 orangutan device set 192.168.1.20 --hostname "Living Room TV" --group Family
 orangutan device set 192.168.1.20 --hostname ""     # Back to the scanned name
+orangutan device set 192.168.1.40 --vendor Sonos     # Your own vendor; "" goes back to the detected one
 orangutan device set 192.168.1.30 --type Printer --expected
 orangutan device set 192.168.1.25 --location "Living Room"
 orangutan device set 192.168.1.30 --label NAS --notes "Rack, shelf 2"
@@ -274,6 +279,8 @@ orangutan settings set scan_interval 600
 orangutan settings set networks 192.168.10.0/24,10.0.5.0/24
 orangutan settings reset scan_interval # Back to the config file's value
 orangutan networks                     # Show detected networks
+orangutan networks name 192.168.0.0/24 "Home Network"
+orangutan networks name 192.168.0.0/24 # Back to the automatic name
 orangutan version                      # Show version info
 orangutan status --format json         # Most listing commands take --format json
 ```
@@ -305,7 +312,13 @@ The web dashboard provides:
 
 Scans run in the background, so the dashboard stays responsive and a long scan will not time out. Progress shows which network is being scanned, how many devices have been found, and a time estimate based on how long that network took to scan last time. Scanning a large network takes a few minutes, and you can cancel at any point.
 
+A network larger than a `/16` (65,536 addresses) is too big to check address by address. There, a scan checks the devices this machine already knows about, the devices found by earlier scans, and the 256 addresses around this machine's own. To cover other parts of it, add the ranges you use with the `networks` setting.
+
 The first scan of a network has no previous timing to estimate from, so it shows elapsed time instead of a percentage.
+
+### Install as an app
+
+Chrome and Edge can install the dashboard as an app, with its own window and icon. Look for the install icon at the right of the address bar. Browsers only offer this on a secure connection: over https (for example behind a reverse proxy or Tailscale Serve), or when opened as `localhost` on the machine itself. At a plain `http://` address such as `http://192.168.1.20:291`, the install option doesn't appear, and everything else works as usual.
 
 ## Languages
 
@@ -357,6 +370,8 @@ because they are read in another app.
 | Discord | The channel's webhook URL (Channel settings → Integrations → Webhooks) |
 | Slack | An incoming webhook URL |
 | ntfy | `https://ntfy.sh/<topic>`. For ntfy.sh the message is sent as plain text with a title, so it reads cleanly. For a self-hosted ntfy server, add ntfy's templating to the URL: `https://ntfy.example.com/<topic>?tpl=1&m={{.text}}` |
+| Gotify | Your server's message URL with an application token: `https://gotify.example.com/message?token=<app token>`. The message is sent with the title "LAN Orangutan" and priority 5; add `&priority=8` (0 to 10) for another |
+| Apprise | An [Apprise API](https://github.com/caronc/apprise-api) server, which passes the message on to any service Apprise supports. With a saved configuration: `http://apprise.local:8000/notify/<key>` (add `?tag=<tag>` to pick targets). Without one: `http://apprise.local:8000/notify?urls=<Apprise URL>`, with the Apprise URL percent-encoded (`gotify://host/token` becomes `gotify%3A%2F%2Fhost%2Ftoken`). Missing and unexpected devices are sent as warnings |
 | Home Assistant | A webhook trigger URL, `http://homeassistant.local:8123/api/webhook/<id>`. The fields are available as `trigger.json` |
 
 Delivery happens in the background and never slows a scan down. Each attempt
@@ -411,16 +426,16 @@ login, so a token is no use for sharing a dashboard link.
 
 | Endpoint | What it returns |
 |---|---|
-| `GET /api/devices` | Every device: address, MAC, hostname (and your own name for it, if set), vendor, type, group, location, label, first and last seen, and whether it is `online` |
+| `GET /api/devices` | Every device: address, MAC, hostname (and your own name for it, if set), vendor, type, group, location, label, first and last seen, whether it is `online`, and whether its MAC is a private one that may change (`private_mac`) |
 | `GET /api/device?ip=<ip>` | One device |
 | `GET /api/stats` | Totals: how many devices, how many online, counts per group |
-| `GET /api/networks` | The networks that would be scanned |
+| `GET /api/networks` | The networks that would be scanned, with your own `name` for each one you named |
 | `GET /api/status` | That the server is running, the current time, and the port, bind address and `enable_api` setting it was started with |
 | `GET /api/groups` | The group list and how many devices are in each |
 | `GET /api/snapshots` | Saved snapshots |
 | `GET /api/snapshots/compare?from=<id>&to=<id\|current>` | What changed between two points in time |
 | `GET /api/report` | The whole network as a self-contained HTML file |
-| `GET /api/backup` | Everything, as one JSON file |
+| `GET /api/backup` | Everything, as one JSON file (with the API token, webhook URLs are left out, since they can hold secrets) |
 | `GET /api/scan/progress` | Progress of a scan that is running |
 | `GET /api/settings` | Current effective settings |
 | `GET /api/webhooks` | Notification webhooks, with URLs masked to their host, and the last delivery result of each |
@@ -431,7 +446,8 @@ login, so a token is no use for sharing a dashboard link.
 |---|---|
 | `POST /api/scan/start?network=<cidr>` | Start a scan of one network, or `all` |
 | `POST /api/scan/cancel` | Stop the scan in progress |
-| `POST /api/device` | Update a device's `label`, `custom_hostname`, `group`, `location`, `notes`, `type` or `expected`. An empty `custom_hostname` goes back to the scanned name |
+| `POST /api/device` | Update a device's `label`, `custom_hostname`, `custom_vendor`, `group`, `location`, `notes`, `type` or `expected`. An empty `custom_hostname` goes back to the scanned name, and an empty `custom_vendor` to the detected vendor |
+| `POST /api/networks/name` | Give a network your own name. Body `{"cidr": "192.168.0.0/24", "name": "Home Network"}`; an empty `name` goes back to the automatic one |
 | `POST /api/devices/mark-expected` | Mark everything currently present as expected. Body `{"expected": true}`, or `false` to clear the flag from every device |
 | `POST /api/groups` | Create, rename or delete a group |
 | `POST /api/locations` | Create, rename or delete a location. `GET` lists them with device counts |
@@ -467,6 +483,19 @@ This program will not transfer any information to other networked systems unless
 
 In practice: LAN Orangutan sends nothing anywhere on its own. There is no telemetry, no update check and no account. The only outbound messages are notifications to webhook addresses you add yourself. Scanning stays on the networks you choose.
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+Signing is set up but has not started yet: releases up to and including 4.0.1 are not signed. It starts with the first release after SignPath issues the project's release certificate.
+
+From then on, the Windows program (`orangutan-windows-amd64.exe`) is signed. It is built from this repository's source by GitHub Actions on every release, and only that build is signed: nothing built elsewhere, and no third-party program.
+
+- Committers and reviewers: [members of 291 Group](https://github.com/orgs/291-Group/people)
+- Approvers: [@FileBay](https://github.com/FileBay)
+
+Every release signing request is approved by hand before the signed file is attached to the release. See [Privacy](#privacy) for what the program sends over the network.
+
 ## Security
 
 LAN Orangutan listens on your network by default, because it is normally installed on a server or a Raspberry Pi and opened from another machine. To make that safe, it shows you nothing until a password exists.
@@ -490,7 +519,7 @@ ORANGUTAN_PASSWORD_FILE=/run/secrets/orangutan orangutan serve
 
 **Turning authentication off.** If something else already controls access, such as a reverse proxy that handles login, set `allow_insecure = true` (or pass `--allow-insecure`). This disables password protection completely, including a password you created earlier through the setup page, so only do it when access control genuinely lives elsewhere. On a network bind (`0.0.0.0`) that means anyone who can route to the host can not only read your device list but also delete devices and connect or disconnect Tailscale, all without signing in. Never combine `allow_insecure` with a network bind unless a proxy or firewall in front of it is doing the authentication.
 
-There is no HTTPS built in, so put LAN Orangutan behind a reverse proxy or reach it over Tailscale if you need the connection encrypted. See [SECURITY.md](SECURITY.md) for the full picture, the known limitations, and how to report a vulnerability.
+There is no HTTPS built in, so put LAN Orangutan behind a reverse proxy or reach it over Tailscale if you need the connection encrypted. Behind a proxy, set `trusted_proxies` to the proxy's address (`ORANGUTAN_TRUSTED_PROXIES` in Docker), so the login lockout applies to each visitor rather than to the proxy and the sign-in cookie is marked secure. See [SECURITY.md](SECURITY.md) for the full picture, the known limitations, and how to report a vulnerability.
 
 ### Scanning a network that is not detected
 
@@ -509,7 +538,7 @@ networks = 192.168.10.0/24, 10.0.5.0/24
 
 They appear on the dashboard alongside the detected ones and can be scanned the same way. Results for a routed network have no MAC addresses or manufacturer names, because those come from ARP and only work on the same network segment.
 
-Networks reached through a router or a tunnel such as WireGuard are scanned with tighter timing automatically, which makes them much faster to scan. Your local networks are scanned as before. To tune it for your own link, set `nmap_max_rtt_timeout` and `nmap_max_retries` in the config file, or the matching environment variables below.
+Networks reached through a router or a tunnel such as WireGuard are scanned with tighter timing automatically, which makes them much faster to scan. Your local networks use nmap's fast timing (`-T4`). To tune it for your own link, set `nmap_max_rtt_timeout` and `nmap_max_retries` in the config file, or the matching environment variables below.
 
 This is not a way to make Docker work on macOS or Windows. There the container runs inside a virtual machine whose NAT answers probes on its own, so a scan reports devices that do not exist.
 
@@ -532,6 +561,7 @@ Every setting can also be supplied through the environment, which is usually eas
 | `ORANGUTAN_PASSWORD_FILE` | Read the password from a file (wins over the above) |
 | `ORANGUTAN_SESSION_HOURS` | How long a login lasts |
 | `ORANGUTAN_ALLOW_INSECURE` | Skip password protection |
+| `ORANGUTAN_TRUSTED_PROXIES` | Reverse proxy addresses whose forwarding headers are trusted (comma separated) |
 | `ORANGUTAN_DATA_DIR` | Where devices and settings are stored |
 | `ORANGUTAN_SCAN_INTERVAL` | Auto-scan interval in seconds |
 | `ORANGUTAN_NETWORKS` | Extra networks to scan, comma separated (see above) |
@@ -579,9 +609,9 @@ So if you can make it better, please do. Found a bug, hit a problem, or have an 
 
 LAN Orangutan is shaped by the people who use it. Nearly everything in recent releases started as somebody opening an issue or a discussion, and several of them went back and forth with us until the fix was right.
 
-Thank you to [@Bluesguy1984](https://github.com/Bluesguy1984), [@chraso](https://github.com/chraso), [@dao55](https://github.com/dao55), [@dax29](https://github.com/dax29), [@dbm26](https://github.com/dbm26), [@dcchillin46](https://github.com/dcchillin46), [@devra1](https://github.com/devra1), [@Extra-Citron-7630](https://github.com/Extra-Citron-7630), [@forke24x7](https://github.com/forke24x7), [@GrafDogi](https://github.com/GrafDogi), [@JanusHoi](https://github.com/JanusHoi), [@Louai199](https://github.com/Louai199), [@luciancelmare](https://github.com/luciancelmare), [@maurognx](https://github.com/maurognx), [@msanaullahsahar](https://github.com/msanaullahsahar), [@technoplayer](https://github.com/technoplayer), [@tolga-balci](https://github.com/tolga-balci), [@wmgordon3](https://github.com/wmgordon3) and [@y90ziv](https://github.com/y90ziv).
+Thank you to [@Bluesguy1984](https://github.com/Bluesguy1984), [@chraso](https://github.com/chraso), [@dao55](https://github.com/dao55), [@dax29](https://github.com/dax29), [@dbm26](https://github.com/dbm26), [@dcchillin46](https://github.com/dcchillin46), [@devra1](https://github.com/devra1), [@Extra-Citron-7630](https://github.com/Extra-Citron-7630), [@forke24x7](https://github.com/forke24x7), [@gaborb92](https://github.com/gaborb92), [@GrafDogi](https://github.com/GrafDogi), [@ivrlx](https://github.com/ivrlx), [@JanusHoi](https://github.com/JanusHoi), [@kognor1982](https://github.com/kognor1982), [@LalaDK](https://github.com/LalaDK), [@Louai199](https://github.com/Louai199), [@luciancelmare](https://github.com/luciancelmare), [@ludwikus-glitch](https://github.com/ludwikus-glitch), [@maurognx](https://github.com/maurognx), [@msanaullahsahar](https://github.com/msanaullahsahar), [@Rirmach](https://github.com/Rirmach), [@sbrl](https://github.com/sbrl), [@technoplayer](https://github.com/technoplayer), [@tolga-balci](https://github.com/tolga-balci), [@wmgordon3](https://github.com/wmgordon3), [@y90ziv](https://github.com/y90ziv) and [@Yusufbek10](https://github.com/Yusufbek10).
 
-For code contributions, thank you to [@katsugtgz](https://github.com/katsugtgz), [@dajiaohuang](https://github.com/dajiaohuang) and [@AdamMagued](https://github.com/AdamMagued).
+For code contributions, thank you to [@Branson404](https://github.com/Branson404), [@chrisfinazzo](https://github.com/chrisfinazzo), [@katsugtgz](https://github.com/katsugtgz), [@dajiaohuang](https://github.com/dajiaohuang) and [@AdamMagued](https://github.com/AdamMagued).
 
 ## License
 

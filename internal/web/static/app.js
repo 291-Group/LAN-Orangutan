@@ -180,6 +180,53 @@ function errorText(err) {
     return (err && err.message) || String(err);
 }
 
+// renameNetwork swaps a network card's name for a text box. Enter or leaving
+// the box saves, Escape cancels, and an empty box goes back to the automatic
+// name made up from the interface.
+function renameNetwork(btn) {
+    const wrap = btn.closest('.net-name');
+    const label = btn.querySelector('.net-name-text');
+    if (!wrap || !label || wrap.querySelector('.net-name-input')) return;
+    const cidr = btn.dataset.cidr;
+    const auto = label.dataset.auto || '';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'input net-name-input';
+    input.maxLength = 32;
+    input.value = btn.dataset.name || '';
+    input.placeholder = auto;
+    input.setAttribute('aria-label', btn.getAttribute('aria-description') || '');
+    btn.hidden = true;
+    btn.after(input);
+    input.focus();
+    input.select();
+
+    let done = false;
+    const finish = async (save, refocus) => {
+        if (done) return;
+        done = true;
+        const name = input.value.trim();
+        if (save && name !== (btn.dataset.name || '')) {
+            try {
+                const res = await api('networks/name', { cidr, name }, 'POST');
+                const saved = (res && res.data && res.data.name) || '';
+                btn.dataset.name = saved;
+                label.textContent = saved || auto;
+            } catch (e) {
+                showToast(errorText(e), 'error');
+            }
+        }
+        input.remove();
+        btn.hidden = false;
+        if (refocus) btn.focus();
+    };
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); finish(true, true); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false, true); }
+    });
+    input.addEventListener('blur', () => finish(true, false));
+}
+
 // Network scanning
 //
 // Scans run in the background on the server and the page polls for progress.
@@ -415,7 +462,8 @@ function filterDevices() {
             (statChipFilter === 'moved' && row.dataset.moved === '1') ||
             (statChipFilter === 'flagged' && row.dataset.flagged === '1') ||
             (statChipFilter === 'unexpected' && row.dataset.unexpected === '1') ||
-            (statChipFilter === 'missing' && row.dataset.missing === '1');
+            (statChipFilter === 'missing' && row.dataset.missing === '1') ||
+            (statChipFilter === 'private' && row.dataset.private === '1');
 
         const show = matchSearch && matchStatus && matchGroup && matchLocation && matchChip;
         row.style.display = show ? '' : 'none';
@@ -434,6 +482,16 @@ function editDevice(ip) {
     document.getElementById('edit-ip').value = ip;
     document.getElementById('edit-ip-display').value = ip;
     document.getElementById('edit-label').value = row.dataset.labelOriginal || '';
+    // A private address can change, and then the label no longer follows the
+    // device, so say so where the label is set.
+    const privateHint = document.getElementById('edit-private-hint');
+    if (privateHint) {
+        const isPrivate = row.dataset.private === '1';
+        privateHint.hidden = !isPrivate;
+        const labelInput = document.getElementById('edit-label');
+        if (isPrivate) labelInput.setAttribute('aria-describedby', 'edit-private-hint');
+        else labelInput.removeAttribute('aria-describedby');
+    }
     document.getElementById('edit-group').value = row.dataset.group || '';
     const locInput = document.getElementById('edit-location');
     if (locInput) locInput.value = row.dataset.location || '';
@@ -450,6 +508,18 @@ function editDevice(ip) {
                 : t('app.edit.hostnameHint');
         }
     }
+    const vendorInput = document.getElementById('edit-vendor');
+    if (vendorInput) {
+        const detected = row.dataset.vendorDetected || '';
+        vendorInput.value = row.dataset.customVendor || '';
+        vendorInput.placeholder = detected || t('app.edit.noVendor');
+        const hint = document.getElementById('edit-vendor-hint');
+        if (hint) {
+            hint.textContent = detected
+                ? t('app.edit.vendorHintDetected', { vendor: detected })
+                : t('app.edit.vendorHint');
+        }
+    }
     const exp = document.getElementById('edit-expected');
     if (exp) exp.checked = row.dataset.expected === '1';
 
@@ -462,6 +532,19 @@ function editDevice(ip) {
         typeSelect.dataset.initial = initialVal;
     }
 
+    openModal(modal);
+}
+
+// openModal shows a pop-up and holds the page behind it still. Where the
+// scrollbar takes up room (Windows, Linux) its width is kept as padding, so
+// the page does not shift sideways when it goes.
+function openModal(modal) {
+    const root = document.documentElement;
+    if (!root.classList.contains('modal-open')) {
+        const scrollbar = window.innerWidth - root.clientWidth;
+        if (scrollbar > 0) document.body.style.paddingInlineEnd = scrollbar + 'px';
+        root.classList.add('modal-open');
+    }
     modal.style.display = 'flex';
 }
 
@@ -469,12 +552,14 @@ function closeModal() {
     // Close whichever modal is open, so Escape and a backdrop click work for all
     // of them (edit device, snapshots).
     document.querySelectorAll('.modal').forEach(m => { m.style.display = 'none'; });
+    document.documentElement.classList.remove('modal-open');
+    document.body.style.paddingInlineEnd = '';
 }
 
 // --- Snapshots ---------------------------------------------------------------
 
 function openSnapshots() {
-    document.getElementById('snapshots-modal').style.display = 'flex';
+    openModal(document.getElementById('snapshots-modal'));
     document.getElementById('compare-result').textContent = '';
     loadSnapshots();
 }
@@ -571,6 +656,7 @@ const COMPARE_FIELD_KEYS = {
     vendor: 'app.compare.field.vendor',
     type: 'app.compare.field.type',
     custom_hostname: 'app.compare.field.customHostname',
+    custom_vendor: 'app.compare.field.customVendor',
     label: 'app.compare.field.label',
     group: 'app.compare.field.group',
     location: 'app.compare.field.location',
@@ -633,6 +719,8 @@ async function saveDevice() {
     if (locInput) payload.location = locInput.value.trim();
     const hostInput = document.getElementById('edit-hostname');
     if (hostInput) payload.custom_hostname = hostInput.value.trim();
+    const vendorInput = document.getElementById('edit-vendor');
+    if (vendorInput) payload.custom_vendor = vendorInput.value.trim();
     const typeSelect = document.getElementById('edit-type-select');
     if (typeSelect) {
         if (typeSelect.value !== '') {
@@ -943,12 +1031,18 @@ function exportDevices(format) {
 
     let content, filename, type;
 
+    // A spreadsheet runs a cell that starts with = + - @ (or a tab or carriage
+    // return) as a formula, and hostnames come from devices on the network,
+    // any of which can name itself =HYPERLINK(...). A leading apostrophe
+    // keeps it text. Same rule as the server's CSV export.
+    const csvCell = v => /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+
     if (format === 'csv') {
         const headers = ['IP', 'Hostname', 'MAC', 'Vendor', 'Label', 'Group', 'Location', 'Status'];
         const csvRows = [headers.join(',')];
         devices.forEach(d => {
             csvRows.push([d.ip, d.hostname, d.mac, d.vendor, d.label, d.group, d.location, d.status]
-                .map(v => `"${(v || '').replace(/"/g, '""')}"`)
+                .map(v => `"${csvCell(v || '').replace(/"/g, '""')}"`)
                 .join(','));
         });
         content = csvRows.join('\n');
@@ -1003,13 +1097,17 @@ function compareRows(a, b, column) {
 
     switch (column) {
         case 'ip':
-            // Sort IP addresses numerically
-            valA = a.dataset.ip.split('.').map(n => n.padStart(3, '0')).join('');
-            valB = b.dataset.ip.split('.').map(n => n.padStart(3, '0')).join('');
+            // The server sends the rows in address order, IPv6 included.
+            valA = Number(a.dataset.order);
+            valB = Number(b.dataset.order);
             break;
         case 'hostname':
             valA = a.dataset.hostnameDisplay || '';
             valB = b.dataset.hostnameDisplay || '';
+            break;
+        case 'vendor':
+            valA = a.dataset.vendorDisplay || '';
+            valB = b.dataset.vendorDisplay || '';
             break;
         case 'label':
         case 'group':
@@ -1051,6 +1149,9 @@ function applyCurrentSort() {
     const tbody = document.getElementById('devices-tbody');
     if (!tbody) return;
     const rows = Array.from(tbody.querySelectorAll('.device-row'));
+    // Rows not yet stamped are still in the server's order, on load and after
+    // every refresh, so remember it for when the sort is cleared.
+    rows.forEach((row, i) => { row.dataset.order ??= i; });
     rows.sort((a, b) => compareRows(a, b, sortColumn));
     rows.forEach(row => tbody.appendChild(row));
 }
@@ -1072,14 +1173,26 @@ function updateSortIndicator() {
     });
 }
 
+// clearSort puts the rows back in the order the server sent them.
+function clearSort() {
+    sortColumn = null;
+    sortAsc = true;
+    const tbody = document.getElementById('devices-tbody');
+    if (!tbody) return;
+    Array.from(tbody.querySelectorAll('.device-row'))
+        .sort((a, b) => a.dataset.order - b.dataset.order)
+        .forEach(row => tbody.appendChild(row));
+}
+
+// Clicking a header sorts ascending, then descending, then not at all.
 function sortTable(column) {
-    if (sortColumn === column) {
-        sortAsc = !sortAsc;
+    if (sortColumn === column && !sortAsc) {
+        clearSort();
     } else {
+        sortAsc = sortColumn !== column;
         sortColumn = column;
-        sortAsc = true;
+        applyCurrentSort();
     }
-    applyCurrentSort();
     updateSortIndicator();
 }
 
@@ -1490,8 +1603,38 @@ async function disconnectTailscale() {
     const MIN_PX = 9.5;
     const MAX_LINES = 2;
     const MIN_DONOR_PX = 48;
+    const MAX_NUDGE_PX = 40;
     const donors = ['label', 'hostname', 'group']
         .map(c => table.querySelector('thead th[data-sort="' + c + '"]')).filter(Boolean);
+
+    // Column widths the user dragged (#47), as shares of the table keyed by
+    // column, kept in this browser only. They apply to the full desktop table;
+    // narrower layouts hide columns or turn rows into cards, where the
+    // stylesheet's widths are the only sensible ones.
+    const WIDTHS_KEY = 'columnWidths';
+    const MIN_COL_PX = 40;
+    const desktop = window.matchMedia('(min-width: 1025px)');
+    const colKey = th => th.dataset.sort || 'actions';
+    function loadWidths() {
+        try {
+            const w = JSON.parse(localStorage.getItem(WIDTHS_KEY) || 'null');
+            if (!w || typeof w !== 'object') return null;
+            const ths = Array.from(table.querySelectorAll('thead th'));
+            // A saved set from another version of the table (a column added
+            // or removed) no longer lines up, so it is dropped.
+            if (Object.keys(w).length !== ths.length) return null;
+            if (!ths.every(th => typeof w[colKey(th)] === 'number' && w[colKey(th)] > 0)) return null;
+            return w;
+        } catch (e) {
+            return null;
+        }
+    }
+    function saveWidths(w) {
+        try {
+            if (w) localStorage.setItem(WIDTHS_KEY, JSON.stringify(w));
+            else localStorage.removeItem(WIDTHS_KEY);
+        } catch (e) { /* private window: widths last until reload */ }
+    }
 
     // The header's own words, as the browser can wrap them: at spaces and
     // after a hyphen ("MAC-" / "Adresse").
@@ -1521,8 +1664,11 @@ async function disconnectTailscale() {
             probe.appendChild(icon.cloneNode(true));
         }
         const height = probe.getBoundingClientRect().height;
+        probe.style.whiteSpace = 'nowrap';
+        probe.style.width = 'max-content';
+        const oneLine = probe.getBoundingClientRect().width;
         probe.remove();
-        return { longest, height };
+        return { longest, height, oneLine };
     }
 
     function padding(th) {
@@ -1533,10 +1679,22 @@ async function disconnectTailscale() {
     // A fixed-layout table keeps its column widths when a header's width is
     // changed or cleared, so anything measured afterwards would still see the
     // old columns. Laying the table out again from scratch applies the change.
+    // Firefox moves the page while the table is gone, both because the page is
+    // suddenly short and because it follows whatever is still on screen, so
+    // the panel keeps its height and the scroll position is put back.
     function relayout() {
+        const panel = table.parentElement;
+        const root = document.documentElement;
+        const x = window.scrollX, y = window.scrollY;
+        root.style.overflowAnchor = 'none';
+        panel.style.minHeight = panel.offsetHeight + 'px';
         table.style.display = 'none';
         void table.offsetHeight;
         table.style.display = '';
+        panel.style.minHeight = '';
+        void table.offsetHeight;
+        if (window.scrollX !== x || window.scrollY !== y) window.scrollTo({ left: x, top: y, behavior: 'instant' });
+        root.style.overflowAnchor = '';
     }
 
     // Whether a header's text fits its column in at most MAX_LINES lines.
@@ -1546,20 +1704,27 @@ async function disconnectTailscale() {
         return m.longest <= avail && m.height <= MAX_LINES * parseFloat(getComputedStyle(th).fontSize) * 1.3 + 1;
     }
 
+    // Room left over, in pixels, once a header's text and its arrow are on a
+    // single line; negative when they do not fit on one.
+    function spare(th) {
+        const avail = th.clientWidth - padding(th);
+        return avail - measure(th, avail).oneLine;
+    }
+
     // Widen th by need pixels at the expense of the first donor that can
     // spare them without its own header ceasing to fit. Both are set as
     // shares of the table, like the stylesheet's widths, so the fixed layout
     // keeps the table exactly as wide as it was. Returns whether anything
     // moved.
-    function borrow(th, need) {
+    function borrow(th, need, ok = fits, from = donors) {
         const share = px => (px / table.clientWidth * 100).toFixed(2) + '%';
-        for (const d of donors) {
+        for (const d of from) {
             if (d === th || d.offsetWidth === 0 || d.clientWidth - need < MIN_DONOR_PX) continue;
             const before = [d.style.width, th.style.width];
             d.style.width = share(d.clientWidth - need);
             th.style.width = share(th.clientWidth + need);
             relayout();
-            if (fits(d)) return true;
+            if (ok(d)) return true;
             d.style.width = before[0];
             th.style.width = before[1];
             relayout();
@@ -1578,6 +1743,14 @@ async function disconnectTailscale() {
         const visible = ths.filter(th => th.offsetWidth > 0);
         const widths = visible.map(th => th.clientWidth);
         visible.forEach((th, i) => { th.style.width = (widths[i] / table.clientWidth * 100).toFixed(3) + '%'; });
+        // Widths the user chose win over the stylesheet's, and are not then
+        // rebalanced: a header that no longer fits shrinks its font instead.
+        const userWidths = desktop.matches ? loadWidths() : null;
+        if (userWidths) {
+            const total = visible.reduce((sum, th) => sum + userWidths[colKey(th)], 0);
+            visible.forEach(th => { th.style.width = (userWidths[colKey(th)] / total * 100).toFixed(3) + '%'; });
+            relayout();
+        }
         ths.forEach(th => {
             if (th.offsetWidth === 0) return; // hidden column
             const cs = getComputedStyle(th);
@@ -1600,13 +1773,22 @@ async function disconnectTailscale() {
                 m = measure(th, avail);
             }
             // Then, at the floor, widen the column until it fits.
-            for (let tries = 0; (m.longest > avail || tooTall()) && tries < 6; tries++) {
+            for (let tries = 0; !userWidths && (m.longest > avail || tooTall()) && tries < 6; tries++) {
                 const need = m.longest > avail ? Math.ceil(m.longest - avail) + 2 : 20;
                 if (!borrow(th, need)) break;
                 avail = th.clientWidth - pad;
                 m = measure(th, avail);
             }
             if (m.longest > avail) th.classList.add('th-break');
+        });
+        // A header that only just misses fitting on one line, usually with its
+        // sort arrow alone on the second, takes those few pixels from the
+        // column with the most to spare, if that one stays on one line.
+        if (!userWidths) visible.forEach(th => {
+            const short = -spare(th);
+            if (short <= 0 || short > MAX_NUDGE_PX) return;
+            const roomiest = donors.filter(d => d.offsetWidth > 0).sort((a, b) => spare(b) - spare(a));
+            borrow(th, Math.ceil(short) + 2, d => spare(d) >= 0, roomiest);
         });
     }
 
@@ -1616,6 +1798,99 @@ async function disconnectTailscale() {
         pending = true;
         setTimeout(() => { pending = false; fit(); }, 0);
     }
+
+    // Resizing: a grip on the inline-end edge of each header but the last.
+    // The table always fills its panel exactly, so dragging a border moves
+    // width between the two columns beside it, like a split view, and never
+    // makes the table scroll sideways. Double-click a grip to go back to the
+    // default widths. Arrow keys move a focused grip, for keyboard users.
+    function currentShares() {
+        const ths = Array.from(table.querySelectorAll('thead th'));
+        const w = {};
+        const total = table.clientWidth;
+        ths.forEach(th => { w[colKey(th)] = th.getBoundingClientRect().width / total * 100; });
+        return w;
+    }
+    function nextVisible(th) {
+        let n = th.nextElementSibling;
+        while (n && n.offsetWidth === 0) n = n.nextElementSibling;
+        return n;
+    }
+    // Move px pixels from the column after th to th (negative: the other way),
+    // keeping both at least MIN_COL_PX wide.
+    function moveBorder(th, startA, startB, px) {
+        const next = nextVisible(th);
+        if (!next) return;
+        const lo = MIN_COL_PX - startA, hi = startB - MIN_COL_PX;
+        px = Math.max(lo, Math.min(hi, px));
+        const total = table.clientWidth;
+        th.style.width = ((startA + px) / total * 100).toFixed(3) + '%';
+        next.style.width = ((startB - px) / total * 100).toFixed(3) + '%';
+        relayout();
+    }
+    function addGrips() {
+        const ths = Array.from(table.querySelectorAll('thead th'));
+        const rtl = getComputedStyle(table).direction === 'rtl';
+        ths.slice(0, -1).forEach(th => {
+            if (th.querySelector('.col-grip')) return;
+            const grip = document.createElement('span');
+            grip.className = 'col-grip';
+            grip.setAttribute('role', 'separator');
+            grip.setAttribute('aria-orientation', 'vertical');
+            grip.tabIndex = 0;
+            grip.setAttribute('aria-label', t('app.table.resizeColumn'));
+            grip.setAttribute('data-tip', t('app.table.resizeColumnTip'));
+            // The header sorts on click; the grip must not.
+            grip.addEventListener('click', e => e.stopPropagation());
+            grip.addEventListener('dblclick', e => {
+                e.stopPropagation();
+                saveWidths(null);
+                schedule();
+            });
+            grip.addEventListener('pointerdown', e => {
+                if (e.button !== 0 || !desktop.matches) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const next = nextVisible(th);
+                if (!next) return;
+                const startX = e.clientX;
+                const startA = th.getBoundingClientRect().width;
+                const startB = next.getBoundingClientRect().width;
+                grip.setPointerCapture(e.pointerId);
+                table.classList.add('resizing');
+                const move = ev => moveBorder(th, startA, startB, (rtl ? -1 : 1) * (ev.clientX - startX));
+                const up = () => {
+                    grip.removeEventListener('pointermove', move);
+                    grip.removeEventListener('pointerup', up);
+                    grip.removeEventListener('pointercancel', up);
+                    table.classList.remove('resizing');
+                    if (Math.abs(th.getBoundingClientRect().width - startA) >= 1) {
+                        saveWidths(currentShares());
+                        schedule();
+                    }
+                };
+                grip.addEventListener('pointermove', move);
+                grip.addEventListener('pointerup', up);
+                grip.addEventListener('pointercancel', up);
+            });
+            grip.addEventListener('keydown', e => {
+                if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                if (!desktop.matches) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const next = nextVisible(th);
+                if (!next) return;
+                const step = (e.key === 'ArrowRight') !== rtl ? 8 : -8;
+                moveBorder(th, th.getBoundingClientRect().width, next.getBoundingClientRect().width, step);
+                saveWidths(currentShares());
+                schedule();
+            });
+            th.appendChild(grip);
+        });
+    }
+    addGrips();
+    if (desktop.addEventListener) desktop.addEventListener('change', schedule);
+
     schedule();
     window.addEventListener('load', schedule);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);

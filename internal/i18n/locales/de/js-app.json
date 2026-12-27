@@ -92,6 +92,7 @@
   "app.token.revoked": "Token widerrufen",
   "app.error.request.invalid": "Ungültiger Anfrageinhalt",
   "app.error.network.invalid": "„{value}“ ist kein gültiges Netzwerk (CIDR-Schreibweise verwenden, z. B. 192.168.1.0/24)",
+  "app.error.network.notLocal": "„{value}“ ist kein lokales Netzwerk. Von hier aus lassen sich private Bereiche bis /16 und die Netzwerke dieses Rechners scannen; andere in der Konfigurationsdatei eintragen",
   "app.error.network.required": "Der Parameter network ist erforderlich",
   "app.error.ip.required": "Der Parameter ip ist erforderlich",
   "app.error.action.invalid": "Die Aktion muss eine der folgenden sein: {actions}",
@@ -142,5 +143,16 @@
   "app.compare.field.label": "Name",
   "app.compare.field.group": "Gruppe",
   "app.compare.field.location": "Standort",
-  "app.compare.field.expected": "erwartet"
+  "app.compare.field.expected": "erwartet",
+  "app.edit.noVendor": "Kein Hersteller erkannt",
+  "app.edit.vendorHintDetected": "Scans ändern Ihren Hersteller nie. Leer lassen, um den erkannten anzuzeigen ({vendor}).",
+  "app.edit.vendorHint": "Scans ändern Ihren Hersteller nie. Leer lassen, um anzuzeigen, was ein Scan erkennt.",
+  "app.error.vendor.controlChars": "Der Hersteller darf keine Steuerzeichen enthalten",
+  "app.error.vendor.tooLong": "Der Hersteller darf höchstens {max} Zeichen lang sein",
+  "app.compare.field.customVendor": "eigener Hersteller",
+  "app.error.networkName.controlChars": "Der Netzwerkname darf keine Steuerzeichen enthalten",
+  "app.error.networkName.tooLong": "Der Netzwerkname darf höchstens {max} Zeichen lang sein",
+  "app.error.networkName.tooMany": "Es können höchstens {max} Netzwerke benannt werden",
+  "app.table.resizeColumn": "Spaltenbreite ändern",
+  "app.table.resizeColumnTip": "Ziehen, um die Breite zu ändern. Doppelklicken, um alle Spalten zurückzusetzen."
 }

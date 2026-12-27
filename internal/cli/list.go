@@ -23,6 +23,7 @@ var (
 	listGroup    string
 	listLocation string
 	listType     string
+	listPrivate  bool
 	listFormat   string
 )
 
@@ -34,6 +35,12 @@ var listCmd = &cobra.Command{
 Narrow the list with --online or --offline, or by --group, --location or
 --type (all matched regardless of case). A device is online when it was seen
 within the last hour, the same rule the web interface and the API use.
+
+--private shows only devices using a private MAC address, one the device
+chose itself instead of its maker's (the second character is 2, 6, A or E).
+Most phones keep one per Wi-Fi network, but some change it, so a label on
+such a device may stop matching it. The table marks them "(private)", and
+the json output has a private_mac field.
 
 The csv output has the same columns as "orangutan export"; the json output is
 an array with one object per device, with first_seen and last_seen in RFC 3339.`,
@@ -47,6 +54,7 @@ func init() {
 	listCmd.Flags().StringVar(&listGroup, "group", "", "Filter by group")
 	listCmd.Flags().StringVar(&listLocation, "location", "", "Filter by location")
 	listCmd.Flags().StringVar(&listType, "type", "", "Filter by device type")
+	listCmd.Flags().BoolVar(&listPrivate, "private", false, "Show only devices using a private MAC address")
 	listCmd.Flags().StringVar(&listFormat, "format", "table", "Output format (table, csv, json)")
 }
 
@@ -81,6 +89,9 @@ func runList(cmd *cobra.Command, args []string) error {
 		if listType != "" && !strings.EqualFold(d.Type, listType) {
 			continue
 		}
+		if listPrivate && !d.HasPrivateMAC() {
+			continue
+		}
 		filtered = append(filtered, d)
 	}
 	sortByIP(filtered)
@@ -103,11 +114,15 @@ func outputTable(devices []*types.Device) error {
 
 	rows := make([][]string, 0, len(devices))
 	for _, d := range devices {
+		mac := d.MAC
+		if d.HasPrivateMAC() {
+			mac += " (private)"
+		}
 		rows = append(rows, []string{
 			d.IP,
-			d.MAC,
+			mac,
 			truncate(d.DisplayHostname(), 25),
-			truncate(scanner.ResolveVendor(d.Vendor, d.MAC), 20),
+			truncate(scanner.DeviceVendor(d), 20),
 			d.Label,
 			d.Group,
 			d.Location,
@@ -132,12 +147,14 @@ func writeDevicesCSV(out io.Writer, devices []*types.Device) error {
 		if err := w.Write([]string{
 			d.IP,
 			d.MAC,
-			d.DisplayHostname(),
-			scanner.ResolveVendor(d.Vendor, d.MAC),
-			d.Label,
-			d.Notes,
-			d.Group,
-			d.Location,
+			// Text that can come from the network or a user is made safe
+			// to open in a spreadsheet.
+			types.CSVCell(d.DisplayHostname()),
+			types.CSVCell(scanner.DeviceVendor(d)),
+			types.CSVCell(d.Label),
+			types.CSVCell(d.Notes),
+			types.CSVCell(d.Group),
+			types.CSVCell(d.Location),
 			d.FirstSeen.Local().Format(csvTimeLayout),
 			d.LastSeen.Local().Format(csvTimeLayout),
 			deviceStatus(d),
@@ -155,10 +172,13 @@ func writeDevicesCSV(out io.Writer, devices []*types.Device) error {
 type deviceJSON struct {
 	IP              string `json:"ip"`
 	MAC             string `json:"mac"`
+	PrivateMAC      bool   `json:"private_mac"`
 	Hostname        string `json:"hostname"`
 	ScannedHostname string `json:"scanned_hostname"`
 	CustomHostname  string `json:"custom_hostname"`
 	Vendor          string `json:"vendor"`
+	DetectedVendor  string `json:"detected_vendor"`
+	CustomVendor    string `json:"custom_vendor"`
 	Type            string `json:"type"`
 	Group           string `json:"group"`
 	Location        string `json:"location"`
@@ -175,10 +195,13 @@ func toDeviceJSON(d *types.Device) deviceJSON {
 	return deviceJSON{
 		IP:              d.IP,
 		MAC:             d.MAC,
+		PrivateMAC:      d.HasPrivateMAC(),
 		Hostname:        d.DisplayHostname(),
 		ScannedHostname: d.Hostname,
 		CustomHostname:  d.CustomHostname,
-		Vendor:          scanner.ResolveVendor(d.Vendor, d.MAC),
+		Vendor:          scanner.DeviceVendor(d),
+		DetectedVendor:  scanner.ResolveVendor(d.Vendor, d.MAC),
+		CustomVendor:    d.CustomVendor,
 		Type:            d.Type,
 		Group:           d.Group,
 		Location:        d.Location,

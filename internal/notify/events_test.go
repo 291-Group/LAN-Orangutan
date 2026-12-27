@@ -294,3 +294,59 @@ func TestForWebhookCollapsesNewAndUnexpected(t *testing.T) {
 		t.Errorf("cap: got %d, want %d", len(got), maxPerScan)
 	}
 }
+
+// Issue #67: storage now keeps a device's identity by MAC when addresses
+// change hands, and the events have to read that the same way.
+func TestDetectAddressesChangingHands(t *testing.T) {
+	scanStart := t0
+	scanEnd := t0.Add(30 * time.Second)
+	online := scanStart.Add(-5 * time.Minute)
+	moved := func(from string) []types.AddressChange {
+		return []types.AddressChange{{IP: from, ChangedAt: scanEnd}}
+	}
+
+	t.Run("two devices swap addresses", func(t *testing.T) {
+		before := devs(
+			types.Device{IP: "10.0.0.10", MAC: "08:00:00:00:00:01", Label: "TV", Expected: true, LastSeen: online},
+			types.Device{IP: "10.0.0.20", MAC: "08:00:00:00:00:02", Label: "Printer", Expected: true, LastSeen: online},
+		)
+		after := devs(
+			types.Device{IP: "10.0.0.10", MAC: "08:00:00:00:00:02", Label: "Printer", Expected: true, LastSeen: scanEnd, AddressHistory: moved("10.0.0.20")},
+			types.Device{IP: "10.0.0.20", MAC: "08:00:00:00:00:01", Label: "TV", Expected: true, LastSeen: scanEnd, AddressHistory: moved("10.0.0.10")},
+		)
+		got := eventsOf(Detect(before, after, scanStart, scanEnd))
+		want := []string{"device.moved 10.0.0.10 from 10.0.0.20", "device.moved 10.0.0.20 from 10.0.0.10"}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("got %v, want %v", got, want)
+		}
+	})
+
+	t.Run("a labelled device comes back after its address was taken", func(t *testing.T) {
+		before := devs(
+			types.Device{IP: "10.0.0.20", MAC: "08:00:00:00:00:04", LastSeen: online},
+		)
+		after := devs(
+			types.Device{IP: "10.0.0.20", MAC: "08:00:00:00:00:04", LastSeen: scanEnd},
+			types.Device{IP: "10.0.0.40", MAC: "08:00:00:00:00:03", Label: "Old laptop", Expected: true, LastSeen: scanEnd, AddressHistory: moved("10.0.0.20")},
+		)
+		got := eventsOf(Detect(before, after, scanStart, scanEnd))
+		want := []string{"device.moved 10.0.0.40 from 10.0.0.20"}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("got %v, want %v", got, want)
+		}
+	})
+
+	t.Run("a different device at a known address is new", func(t *testing.T) {
+		before := devs(
+			types.Device{IP: "10.0.0.10", MAC: "08:00:00:00:00:01", Label: "TV", Expected: true, LastSeen: online},
+		)
+		after := devs(
+			types.Device{IP: "10.0.0.10", MAC: "08:00:00:00:00:09", LastSeen: scanEnd},
+		)
+		got := eventsOf(Detect(before, after, scanStart, scanEnd))
+		want := []string{"device.new 10.0.0.10", "device.unexpected 10.0.0.10"}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("got %v, want %v", got, want)
+		}
+	})
+}

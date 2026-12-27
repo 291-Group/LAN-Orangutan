@@ -17,10 +17,6 @@ import (
 	"github.com/291-Group/LAN-Orangutan/internal/types"
 )
 
-// Version goes in the User-Agent header. The CLI sets it once at startup,
-// before any scan runs.
-var Version string
-
 // Store is the part of storage the notifier needs. It is an interface so the
 // tests can run without a data directory.
 type Store interface {
@@ -275,8 +271,17 @@ func (n *Notifier) post(ctx context.Context, rawURL string, p Payload) (types.We
 	if ntfyPlain(u) {
 		body = []byte(p.Text)
 		contentType = "text/plain; charset=utf-8"
+	} else if gotifyURL(u) {
+		body, err = json.Marshal(gotifyBody(u, p))
+		if err != nil {
+			res.Error = err.Error()
+			return res, false
+		}
 	} else {
 		telegramChat(u, &p)
+		if appriseURL(u) {
+			appriseFields(u, &p)
+		}
 		body, err = json.Marshal(p)
 		if err != nil {
 			res.Error = err.Error()
@@ -290,7 +295,7 @@ func (n *Notifier) post(ctx context.Context, rawURL string, p Payload) (types.We
 		return res, false
 	}
 	req.Header.Set("Content-Type", contentType)
-	req.Header.Set("User-Agent", userAgent())
+	req.Header.Set("User-Agent", userAgent)
 	if contentType != "application/json" {
 		req.Header.Set("Title", "LAN Orangutan")
 	}
@@ -316,12 +321,10 @@ func (n *Notifier) post(ctx context.Context, rawURL string, p Payload) (types.We
 	return res, resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests
 }
 
-func userAgent() string {
-	if Version == "" {
-		return "LAN-Orangutan"
-	}
-	return "LAN-Orangutan/" + Version
-}
+// userAgent names the sender without its version. A version would tell
+// anyone who sees the request (a receiver, a proxy, its logs) which release is
+// running, and so which known flaws to try.
+const userAgent = "LAN-Orangutan"
 
 // describeErr turns a request error into something safe to store and show.
 // The http client wraps errors in a *url.Error whose text includes the full

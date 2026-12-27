@@ -28,6 +28,13 @@ on:
 permissions:
   contents: read
 
+env:
+  # Whether a release signs the Windows exe with SignPath's release
+  # certificate. Off until SignPath has issued that certificate: asking for it
+  # before then fails the build. Set to 'true' once it is in place, and update
+  # "Code signing policy" in the README in the same release.
+  SIGN_RELEASES: 'false'
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -95,6 +102,22 @@ jobs:
           fi
           echo "VERSION=${TAG#v}" >> "$GITHUB_OUTPUT"
 
+      # A test-signing run and a pre-release tag use the test certificate, so
+      # they are signed whatever SIGN_RELEASES says.
+      - name: Decide whether to sign
+        id: signing
+        if: matrix.goos == 'windows'
+        env:
+          SIGN_TEST: ${{ inputs.sign_test }}
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: |
+          SIGN=false
+          if [[ "$SIGN_RELEASES" == "true" || "$SIGN_TEST" == "true" || "$VERSION" == *-* ]]; then
+            SIGN=true
+          fi
+          echo "sign=${SIGN}" >> "$GITHUB_OUTPUT"
+          echo "Sign the Windows binary: ${SIGN}"
+
       # Windows shows these on the file's Properties > Details tab, and code
       # signing checks the product name and version against them. Go embeds
       # nothing by default, so build a resource file next to main.go for the
@@ -133,14 +156,15 @@ jobs:
 
           go build -trimpath -ldflags "${LDFLAGS}" -o orangutan-${{ matrix.suffix }}${{ matrix.ext }} ./cmd/orangutan
 
+      # Everything except a Windows build that is about to be signed.
       - name: Upload artifact
-        if: matrix.goos != 'windows'
+        if: matrix.goos != 'windows' || steps.signing.outputs.sign != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: orangutan-${{ matrix.suffix }}
           path: orangutan-${{ matrix.suffix }}${{ matrix.ext }}
 
-      # Windows: the exe is signed through SignPath before it reaches the
+      # Windows, when signing: the exe goes through SignPath before it reaches the
       # release, so the zip, SHA256SUMS.txt and the Scoop hash are all made from
       # the signed file. The unsigned build goes up under a name the release job
       # does not download (it takes only orangutan-*), SignPath signs it, and the
@@ -152,14 +176,14 @@ jobs:
       # is not approved, the build fails rather than shipping an unsigned exe.
       - name: Upload unsigned Windows binary for signing
         id: upload-unsigned
-        if: matrix.goos == 'windows'
+        if: matrix.goos == 'windows' && steps.signing.outputs.sign == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-${{ matrix.suffix }}
           path: orangutan-${{ matrix.suffix }}${{ matrix.ext }}
 
       - name: Sign Windows binary (SignPath)
-        if: matrix.goos == 'windows'
+        if: matrix.goos == 'windows' && steps.signing.outputs.sign == 'true'
         uses: SignPath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2.3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -176,14 +200,14 @@ jobs:
             version: ${{ toJSON(steps.version.outputs.VERSION) }}
 
       - name: Check the Windows binary is signed
-        if: matrix.goos == 'windows'
+        if: matrix.goos == 'windows' && steps.signing.outputs.sign == 'true'
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode
           osslsigncode extract-signature -in signed/orangutan-${{ matrix.suffix }}${{ matrix.ext }} -out signature.der
           echo "Signature present ($(stat -c %s signature.der) bytes)"
 
       - name: Upload signed Windows binary
-        if: matrix.goos == 'windows'
+        if: matrix.goos == 'windows' && steps.signing.outputs.sign == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: orangutan-${{ matrix.suffix }}

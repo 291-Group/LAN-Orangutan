@@ -5,6 +5,8 @@
   "forDeviceTypes": "Editing and assigning device types (#50)",
   "forIPv6Merge": "Fixing duplicate IPv6 devices in command line scans (#58)",
   "forCiActions": "Updating the build checks to the current GitHub Actions (#59)",
+  "forHomebrewDocs": "Updating the install guide for official Homebrew (#64)",
+  "forCsvOrder": "Sorting the CSV export by IP address (#68)",
   "community": "Ideas, reports and testing",
   "builtWith": "Built with",
   "builtGo": "The language and standard library",

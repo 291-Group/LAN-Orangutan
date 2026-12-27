@@ -67,13 +67,13 @@ func TestCompareReportsUserFields(t *testing.T) {
 	before := []types.Device{{IP: "10.0.0.5", MAC: "aa:bb:cc:dd:ee:01", Label: "old"}}
 	after := []types.Device{{
 		IP: "10.0.0.5", MAC: "aa:bb:cc:dd:ee:01",
-		Label: "new", Group: "Server", Location: "Office", CustomHostname: "nas", Expected: true,
+		Label: "new", Group: "Server", Location: "Office", CustomHostname: "nas", CustomVendor: "Synology", Expected: true,
 	}}
 	d := Compare(before, after)
 	if len(d.Changed) != 1 {
 		t.Fatalf("want one changed device, got %+v", d.Changed)
 	}
-	want := []string{"custom_hostname", "label", "group", "location", "expected"}
+	want := []string{"custom_hostname", "custom_vendor", "label", "group", "location", "expected"}
 	got := d.Changed[0].Fields
 	if len(got) != len(want) {
 		t.Fatalf("fields = %v, want %v", got, want)

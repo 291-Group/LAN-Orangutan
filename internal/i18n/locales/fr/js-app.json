@@ -92,6 +92,7 @@
   "app.token.revoked": "Jeton révoqué",
   "app.error.request.invalid": "Corps de requête invalide",
   "app.error.network.invalid": "« {value} » n'est pas un réseau valide (utilisez la forme CIDR, par ex. 192.168.1.0/24)",
+  "app.error.network.notLocal": "« {value} » n'est pas un réseau local. D'ici, vous pouvez analyser les plages privées jusqu'à /16 et les réseaux de cette machine ; ajoutez les autres dans le fichier de configuration",
   "app.error.network.required": "Le paramètre network est requis",
   "app.error.ip.required": "Le paramètre ip est requis",
   "app.error.action.invalid": "L'action doit être l'une de : {actions}",
@@ -142,5 +143,16 @@
   "app.compare.field.label": "libellé",
   "app.compare.field.group": "groupe",
   "app.compare.field.location": "emplacement",
-  "app.compare.field.expected": "attendu"
+  "app.compare.field.expected": "attendu",
+  "app.edit.noVendor": "Aucun fabricant détecté",
+  "app.edit.vendorHintDetected": "Les scans ne modifient jamais votre fabricant. Laissez vide pour afficher celui détecté ({vendor}).",
+  "app.edit.vendorHint": "Les scans ne modifient jamais votre fabricant. Laissez vide pour afficher ce que détecte le scan.",
+  "app.error.vendor.controlChars": "Le fabricant ne peut pas contenir de caractères de contrôle",
+  "app.error.vendor.tooLong": "Le fabricant ne peut pas dépasser {max} caractères",
+  "app.compare.field.customVendor": "votre fabricant",
+  "app.error.networkName.controlChars": "Le nom du réseau ne peut pas contenir de caractères de contrôle",
+  "app.error.networkName.tooLong": "Le nom du réseau ne peut pas dépasser {max} caractères",
+  "app.error.networkName.tooMany": "Vous pouvez nommer au plus {max} réseaux",
+  "app.table.resizeColumn": "Redimensionner la colonne",
+  "app.table.resizeColumnTip": "Faites glisser pour redimensionner. Double-cliquez pour rétablir toutes les colonnes."
 }

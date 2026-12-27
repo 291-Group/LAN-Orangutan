@@ -33,6 +33,12 @@
   "stats.missing.one": "{count} חסר",
   "stats.missing.two": "{count} חסרים",
   "stats.missing.other": "{count} חסרים",
+  "stats.privateTitle.one": "הצגת המכשיר שמשתמש בכתובת פרטית ({count})",
+  "stats.privateTitle.two": "הצגת {count} המכשירים שמשתמשים בכתובת פרטית",
+  "stats.privateTitle.other": "הצגת {count} המכשירים שמשתמשים בכתובת פרטית",
+  "stats.private.one": "{count} פרטית",
+  "stats.private.two": "{count} פרטיות",
+  "stats.private.other": "{count} פרטיות",
   "scan.live": "חי",
   "scan.scannedAgo": "נסרק {when}",
   "networks.title": "רשתות",
@@ -84,8 +90,10 @@
   "row.customHostnameTip": "השם שלך למכשיר הזה. שם מהסריקה: ⁦{hostname}⁩",
   "row.noHostname": "אין",
   "row.webUI": "מספק ממשק אינטרנט",
+  "row.privateMac": "המכשיר הזה משתמש בכתובת MAC מומצאת (פרטית) לשמירה על הפרטיות, כמו רוב הטלפונים. אם הכתובת תשתנה, הוא עשוי להופיע כמכשיר חדש, בלי התווית שלו.",
   "row.security": "אבטחה: {risks}",
   "row.unknownVendor": "לא ידוע",
+  "row.privateVendor": "כתובת פרטית",
   "row.edit": "עריכה",
   "legend.label": "מה המשמעות של צבעי המצב",
   "legend.online": "מחובר",
@@ -119,5 +127,8 @@
   "snapshots.compare": "השוואה",
   "scanProgress.title": "סורק את הרשת...",
   "footer.shortcuts": "הקישו {slash} לחיפוש • {r} לרענון • {t} להחלפת ערכת הנושא",
-  "backToTop": "חזרה למעלה"
+  "backToTop": "חזרה למעלה",
+  "edit.vendor": "יצרן",
+  "row.customVendorTip": "השם שלך ליצרן. יצרן שזוהה: ⁦{vendor}⁩",
+  "networks.rename": "שינוי שם הרשת"
 }

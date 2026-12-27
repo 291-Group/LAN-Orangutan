@@ -102,6 +102,7 @@
   "app.token.revoked": "Токен відкликано",
   "app.error.request.invalid": "некоректне тіло запиту",
   "app.error.network.invalid": "«{value}» не є коректною мережею (використовуйте формат CIDR, напр. 192.168.1.0/24)",
+  "app.error.network.notLocal": "«{value}» не є локальною мережею. Звідси можна сканувати приватні діапазони до /16 і мережі цього комп’ютера; інші вкажіть у файлі конфігурації",
   "app.error.network.required": "потрібен параметр network",
   "app.error.ip.required": "потрібен параметр ip",
   "app.error.action.invalid": "action має бути одним із: {actions}",
@@ -153,5 +154,16 @@
   "app.compare.field.label": "мітка",
   "app.compare.field.group": "група",
   "app.compare.field.location": "розташування",
-  "app.compare.field.expected": "очікуваний"
+  "app.compare.field.expected": "очікуваний",
+  "app.edit.noVendor": "Виробника не визначено",
+  "app.edit.vendorHintDetected": "Сканування ніколи не змінює вашого виробника. Залиште порожнім, щоб показувати визначеного ({vendor}).",
+  "app.edit.vendorHint": "Сканування ніколи не змінює вашого виробника. Залиште порожнім, щоб показувати те, що визначить сканування.",
+  "app.error.vendor.controlChars": "виробник не може містити керівні символи",
+  "app.error.vendor.tooLong": "виробник не може бути довшим за {max} символів",
+  "app.compare.field.customVendor": "ваш виробник",
+  "app.error.networkName.controlChars": "назва мережі не може містити керівні символи",
+  "app.error.networkName.tooLong": "назва мережі не може бути довшою за {max} символів",
+  "app.error.networkName.tooMany": "можна назвати не більше {max} мереж",
+  "app.table.resizeColumn": "Змінити ширину стовпця",
+  "app.table.resizeColumnTip": "Перетягніть, щоб змінити ширину. Двічі клацніть, щоб скинути всі стовпці."
 }

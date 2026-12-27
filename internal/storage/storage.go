@@ -184,6 +184,11 @@ func New(devicesFile, stateFile string) (*Storage, error) {
 	if s.pruneEphemeralIPv6Locked() {
 		_ = s.saveDevices()
 	}
+	// Likewise fold together two records of one device left by versions that
+	// matched devices by MAC only when they moved to a fresh address.
+	if s.dedupeByMACLocked(time.Now()) {
+		_ = s.saveDevices()
+	}
 
 	return s, nil
 }
@@ -329,6 +334,17 @@ func (s *Storage) GetDevices() map[string]*types.Device {
 	return result
 }
 
+// DeviceAddresses returns the address of every stored device, in no order.
+func (s *Storage) DeviceAddresses() []string {
+	defer s.readLock()()
+
+	addresses := make([]string, 0, len(s.devices))
+	for ip := range s.devices {
+		addresses = append(addresses, ip)
+	}
+	return addresses
+}
+
 // GetDevice returns a single device by IP, or nil if there is none.
 //
 // The returned device is a copy, for the same reason as GetDevices: the stored
@@ -363,6 +379,9 @@ func (s *Storage) UpdateDevice(device *types.Device) error {
 		if device.CustomHostname == "" {
 			device.CustomHostname = existing.CustomHostname
 		}
+		if device.CustomVendor == "" {
+			device.CustomVendor = existing.CustomVendor
+		}
 		if device.Location == "" {
 			device.Location = existing.Location
 		}
@@ -381,13 +400,41 @@ func (s *Storage) UpdateDevice(device *types.Device) error {
 	return s.saveDevices()
 }
 
+// DeviceEdit is a change to the fields a user can set on a device. A nil
+// pointer leaves that field alone.
+type DeviceEdit struct {
+	Label, Notes, Group *string
+	Expected            *bool
+	Type                *string
+	CustomType          *bool
+	CustomHostname      *string
+	CustomVendor        *string
+	Location            *string
+}
+
 // UpdateDeviceFields updates specific fields of a device. A nil pointer leaves
-// that field alone. Every value is checked before anything is changed, so a
-// request with one bad field changes nothing at all rather than half of it.
+// that field alone. See EditDevice, which also covers the vendor.
 func (s *Storage) UpdateDeviceFields(ip string, label, notes, group *string, expected *bool, deviceType *string, customType *bool, customHostname, location *string) error {
+	return s.EditDevice(ip, DeviceEdit{
+		Label: label, Notes: notes, Group: group, Expected: expected,
+		Type: deviceType, CustomType: customType, CustomHostname: customHostname, Location: location,
+	})
+}
+
+// EditDevice applies a DeviceEdit. Every value is checked before anything is
+// changed, so a request with one bad field changes nothing at all rather than
+// half of it.
+func (s *Storage) EditDevice(ip string, e DeviceEdit) error {
+	label, notes, group, expected := e.Label, e.Notes, e.Group, e.Expected
+	deviceType, customType, customHostname, location := e.Type, e.CustomType, e.CustomHostname, e.Location
 	// What does not depend on stored state is checked before taking the lock.
-	var cleanLabel, cleanNotes, cleanGroup, cleanHostname, cleanType string
+	var cleanLabel, cleanNotes, cleanGroup, cleanHostname, cleanVendor, cleanType string
 	var err error
+	if e.CustomVendor != nil {
+		if cleanVendor, err = validateCustomVendor(*e.CustomVendor); err != nil {
+			return err
+		}
+	}
 	if label != nil {
 		if cleanLabel, err = validateLabel(*label); err != nil {
 			return err
@@ -474,6 +521,9 @@ func (s *Storage) UpdateDeviceFields(ip string, label, notes, group *string, exp
 	if customHostname != nil {
 		device.CustomHostname = cleanHostname
 	}
+	if e.CustomVendor != nil {
+		device.CustomVendor = cleanVendor
+	}
 	if deviceType != nil {
 		device.Type = cleanType
 		if customType != nil {
@@ -558,6 +608,25 @@ func validateCustomHostname(h string) (string, error) {
 	return h, nil
 }
 
+// MaxCustomVendorLen caps a user-set vendor. The longest name in the IEEE
+// registry is under 100 characters.
+const MaxCustomVendorLen = 100
+
+// validateCustomVendor trims a user-set vendor and checks it is short enough
+// and free of control characters.
+func validateCustomVendor(v string) (string, error) {
+	v = strings.TrimSpace(v)
+	for _, r := range v {
+		if unicode.IsControl(r) {
+			return "", uerr.New("vendor.controlChars", "vendor cannot contain control characters")
+		}
+	}
+	if len([]rune(v)) > MaxCustomVendorLen {
+		return "", uerr.Newf("vendor.tooLong", "vendor cannot be longer than %d characters", "max", MaxCustomVendorLen)
+	}
+	return v, nil
+}
+
 // MarkAllExpected sets (or clears) the Expected flag on every stored device, so a
 // user can baseline their whole network in one action and then be flagged only on
 // what changes afterwards.
@@ -585,46 +654,24 @@ func (s *Storage) DeleteDevice(ip string) error {
 	return s.saveDevices()
 }
 
-// MergeDevices merges discovered devices with existing data
+// MergeDevices merges discovered devices with existing data. Devices are
+// matched by MAC as well as by address, so what the user set on a device
+// follows it when DHCP gives it another address; see mergeDiscoveredLocked.
 func (s *Storage) MergeDevices(discovered []types.Device) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.syncLocked()
 
 	now := time.Now()
-	for _, d := range discovered {
-		if existing, ok := s.devices[d.IP]; ok {
-			// A primary scan is authoritative. It replaces the probe fields
-			// (WebUI and Risks reflect the latest probe, so a fixed risk stops
-			// showing), but it does not wipe an identity field it happened to
-			// gather less of this time: a scan without sudo has no MAC, and a
-			// device that did not resolve this time keeps its known name.
-			if d.MAC != "" {
-				existing.MAC = d.MAC
-			}
-			if d.Hostname != "" {
-				existing.Hostname = d.Hostname
-			}
-			if d.Vendor != "" {
-				existing.Vendor = d.Vendor
-			}
-			if !existing.CustomType && d.Type != "" {
-				existing.Type = d.Type
-			}
-			if d.ResponseTime != nil {
-				existing.ResponseTime = d.ResponseTime
-			}
-			existing.WebUI = d.WebUI
-			existing.Risks = d.Risks
-			existing.LastSeen = now
-		} else {
-			dev := d
-			s.addNewDeviceLocked(&dev, now)
+	awayChanged := s.mergeDiscoveredLocked(discovered, now)
+	s.enforceLimitsLocked(now)
+	err := s.saveDevices()
+	if awayChanged {
+		if serr := s.saveState(); err == nil {
+			err = serr
 		}
 	}
-
-	s.enforceLimitsLocked(now)
-	return s.saveDevices()
+	return err
 }
 
 // MergeScan saves the devices a scan of cidr found. A scan of an IPv6 network
@@ -744,50 +791,40 @@ func (s *Storage) MergeIPv6Neighbors(discovered []types.Device) error {
 	return nil
 }
 
-// addNewDeviceLocked stores a device newly seen at its IP. If one with the same
-// MAC exists at another IP in the same address family, it moved: its identity
-// and user data carry across and the change is recorded. Callers hold s.mu.
+// addNewDeviceLocked stores a device newly seen at its IP by a source other
+// than the primary scan (mDNS, IPv6 neighbours). If one with the same MAC is
+// stored at another IP in the same address family, or kept aside while away,
+// it is that device: its identity and user data carry across and the move is
+// recorded. Callers hold s.mu.
 func (s *Storage) addNewDeviceLocked(d *types.Device, now time.Time) {
-	if d.MAC != "" {
-		if oldIP, old := s.findByMACLocked(d.MAC, d.IP); old != nil {
-			d.Label = old.Label
-			d.Notes = old.Notes
-			d.Group = old.Group
-			d.CustomHostname = old.CustomHostname
-			d.Location = old.Location
-			d.Expected = old.Expected
-			d.FirstSeen = old.FirstSeen
-			if old.CustomType || d.Type == "" {
-				d.Type = old.Type
-				d.CustomType = old.CustomType
-			}
-			d.AddressHistory = appendAddressChange(old.AddressHistory, oldIP, now)
-			delete(s.devices, oldIP)
-		}
+	if s.placeNewLocked(d, now, nil, !s.knownSharedLocked(d.MAC)) {
+		_ = s.saveState()
 	}
-	if d.FirstSeen.IsZero() {
-		d.FirstSeen = now
-	}
-	d.LastSeen = now
-	s.devices[d.IP] = d
 }
 
 // findByMACLocked returns the IP and device of a stored device with the given
-// MAC at an IP other than excludeIP, or "" and nil if there is none. Callers
-// must hold s.mu.
+// MAC at an IP other than excludeIP and not in skip (the addresses the current
+// scan found, which belong to whatever answered there), or "" and nil if there
+// is none. If an older duplicate exists, the most recently seen record wins.
+// Callers must hold s.mu.
 //
 // The match is confined to the same address family. A dual-stack device has an
 // IPv4 and an IPv6 address at once, and those are not a "move" from one to the
 // other: matching across families would wrongly collapse the two into one when
 // IPv6 discovery runs alongside an IPv4 scan.
-func (s *Storage) findByMACLocked(mac, excludeIP string) (string, *types.Device) {
+func (s *Storage) findByMACLocked(mac, excludeIP string, skip map[string]bool) (string, *types.Device) {
 	wantV4 := isIPv4(excludeIP)
+	var foundIP string
+	var found *types.Device
 	for ip, dev := range s.devices {
-		if ip != excludeIP && dev.MAC == mac && isIPv4(ip) == wantV4 {
-			return ip, dev
+		if ip == excludeIP || skip[ip] || !sameMAC(dev.MAC, mac) || isIPv4(ip) != wantV4 {
+			continue
+		}
+		if found == nil || dev.LastSeen.After(found.LastSeen) {
+			foundIP, found = ip, dev
 		}
 	}
-	return "", nil
+	return foundIP, found
 }
 
 func isIPv4(ip string) bool {
@@ -810,16 +847,11 @@ func (s *Storage) findAnyByMACLocked(mac string) *types.Device {
 	return nil
 }
 
-// isRandomizedMAC reports whether a MAC is locally administered (the
-// second-least-significant bit of the first octet is set), which is how phones
-// and laptops mark privacy-randomised addresses. Such a MAC cannot reliably
-// identify a device across sightings.
+// isRandomizedMAC reports whether a MAC is locally administered, which is how
+// phones and laptops mark privacy-randomised addresses. Such a MAC cannot
+// reliably identify a device across sightings.
 func isRandomizedMAC(mac string) bool {
-	hw, err := net.ParseMAC(mac)
-	if err != nil || len(hw) == 0 {
-		return false
-	}
-	return hw[0]&0x02 != 0
+	return types.PrivateMAC(mac)
 }
 
 // pruneEphemeralIPv6Locked removes phantom devices that noisy IPv6 neighbour
@@ -851,12 +883,12 @@ func (s *Storage) pruneEphemeralIPv6Locked() bool {
 }
 
 // isCurated reports whether the user has personalised a device with a label,
-// notes, a group, a location, expected status, a custom hostname, or a custom
-// device type. Curated devices are never removed by any automatic cleanup: the
+// notes, a group, a location, expected status, a custom hostname or vendor, or
+// a custom device type. Curated devices are never removed by any automatic cleanup: the
 // user told us this one matters, so retention, the device cap, and the IPv6
 // phantom prune all leave it alone.
 func isCurated(d *types.Device) bool {
-	return d.Label != "" || d.Notes != "" || d.Group != "" || d.Expected || d.CustomType || d.CustomHostname != "" || d.Location != ""
+	return d.Label != "" || d.Notes != "" || d.Group != "" || d.Expected || d.CustomType || d.CustomHostname != "" || d.CustomVendor != "" || d.Location != ""
 }
 
 // SetLimits records the retention window (in days) and the maximum device count,

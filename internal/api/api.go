@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"mime"
 	"net"
 	"net/http"
 	"sort"
@@ -59,6 +60,7 @@ func NewHandler(store *storage.Storage, cfg *config.Config, authn *auth.Authenti
 		store.ServiceDetectionEnabled(cfg.Scanning.EnableServiceDetection),
 	)
 	s.SetRoutedTiming(cfg.Scanning.NmapMaxRTTTimeout, cfg.Scanning.NmapMaxRetries)
+	s.SetKnownAddresses(store.DeviceAddresses)
 	return &Handler{
 		store:   store,
 		cfg:     cfg,
@@ -93,17 +95,33 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// script that is already proving who it is. The header alone is not
 	// enough: a request can carry one and still have been let in by its
 	// session cookie, so ask the authenticator which credential it accepted.
-	if r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodDelete {
-		if h.auth == nil || !h.auth.TokenAuthenticated(r) {
-			contentType := r.Header.Get("Content-Type")
-			xRequestedWith := r.Header.Get("X-Requested-With")
-
-			if !strings.Contains(contentType, "application/json") && xRequestedWith != "XMLHttpRequest" {
-				h.error(w, http.StatusForbidden, "CSRF protection: requires Content-Type: application/json or X-Requested-With header")
-				return
-			}
+	//
+	// Two checks. First, a browser marks a request that another site started
+	// (Sec-Fetch-Site), and a page cannot forge that, so those are refused
+	// outright. Second, for clients that do not send it, the request must
+	// carry something a plain link or form cannot: a JSON body type or the
+	// X-Requested-With header. The type is parsed, not searched: a page may
+	// send "text/plain;charset=application/json" without asking first, and
+	// that contains the words but is not JSON.
+	if changesState(r) && (h.auth == nil || !h.auth.TokenAuthenticated(r)) {
+		if auth.CrossSite(r) {
+			h.error(w, http.StatusForbidden, "CSRF protection: cross-site requests cannot change anything")
+			return
+		}
+		if !isJSON(r.Header.Get("Content-Type")) && r.Header.Get("X-Requested-With") != "XMLHttpRequest" {
+			h.error(w, http.StatusForbidden, "CSRF protection: requires Content-Type: application/json or X-Requested-With header")
+			return
 		}
 	}
+
+	// Bound what a request may send. Every body here is a small JSON object
+	// apart from a backup being restored. Without a limit, one large upload
+	// could exhaust the server's memory.
+	limit := int64(maxBodyBytes)
+	if strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/"), "/") == "backup/restore" {
+		limit = maxRestoreBytes
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 
 	// Route to handler
 	path := strings.TrimPrefix(r.URL.Path, "/api/")
@@ -118,6 +136,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleMarkAllExpected(w, r)
 	case path == "networks":
 		h.handleNetworks(w, r)
+	case path == "networks/name":
+		h.handleNetworkName(w, r)
 	case path == "groups":
 		h.handleGroups(w, r)
 	case path == "locations":
@@ -194,14 +214,16 @@ func (h *Handler) handleDevices(w http.ResponseWriter, r *http.Request) {
 
 // deviceOut is a device as the API returns it: the stored record plus whether
 // it is online now, which a script would otherwise have to work out from
-// last_seen and the one-hour rule itself.
+// last_seen and the one-hour rule itself, and whether its MAC is a private
+// (locally administered) one that may change.
 type deviceOut struct {
 	*types.Device
-	Online bool `json:"online"`
+	Online     bool `json:"online"`
+	PrivateMAC bool `json:"private_mac"`
 }
 
 func withStatus(d *types.Device) deviceOut {
-	return deviceOut{Device: d, Online: d.IsOnline()}
+	return deviceOut{Device: d, Online: d.IsOnline(), PrivateMAC: d.HasPrivateMAC()}
 }
 
 // writeDevicesCSV sends the device list as a downloadable CSV file.
@@ -233,7 +255,9 @@ func (h *Handler) writeDevicesCSV(w http.ResponseWriter, devices map[string]*typ
 			status = "online"
 		}
 		_ = cw.Write([]string{
-			d.IP, d.MAC, d.DisplayHostname(), scanner.ResolveVendor(d.Vendor, d.MAC), d.Label, d.Notes, d.Group, d.Location,
+			d.IP, d.MAC,
+			types.CSVCell(d.DisplayHostname()), types.CSVCell(scanner.DeviceVendor(d)),
+			types.CSVCell(d.Label), types.CSVCell(d.Notes), types.CSVCell(d.Group), types.CSVCell(d.Location),
 			d.FirstSeen.Format("2006-01-02 15:04:05"),
 			d.LastSeen.Format("2006-01-02 15:04:05"),
 			status,
@@ -267,6 +291,7 @@ func (h *Handler) handleDevice(w http.ResponseWriter, r *http.Request) {
 			Type           *string `json:"type"`
 			CustomType     *bool   `json:"custom_type"`
 			CustomHostname *string `json:"custom_hostname"`
+			CustomVendor   *string `json:"custom_vendor"`
 			Location       *string `json:"location"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -293,7 +318,11 @@ func (h *Handler) handleDevice(w http.ResponseWriter, r *http.Request) {
 			req.Type = &cleanType
 		}
 
-		if err := h.store.UpdateDeviceFields(ip, req.Label, req.Notes, req.Group, req.Expected, req.Type, req.CustomType, req.CustomHostname, req.Location); err != nil {
+		if err := h.store.EditDevice(ip, storage.DeviceEdit{
+			Label: req.Label, Notes: req.Notes, Group: req.Group, Expected: req.Expected,
+			Type: req.Type, CustomType: req.CustomType, CustomHostname: req.CustomHostname,
+			CustomVendor: req.CustomVendor, Location: req.Location,
+		}); err != nil {
 			h.fail(w, inputStatus(err), err)
 			return
 		}
@@ -349,7 +378,34 @@ func (h *Handler) handleNetworks(w http.ResponseWriter, r *http.Request) {
 		h.error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	h.success(w, uniqueNetworks(network.WithConfigured(networks, h.networkFilter())))
+	h.success(w, h.store.NameNetworks(uniqueNetworks(network.WithConfigured(networks, h.networkFilter()))))
+}
+
+// handleNetworkName handles POST /api/networks/name: {"cidr", "name"} gives a
+// network the user's own name, and an empty name removes it.
+func (h *Handler) handleNetworkName(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		h.error(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		CIDR string `json:"cidr"`
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		h.fail(w, http.StatusBadRequest, errInvalidBody)
+		return
+	}
+	cidr, name, err := h.store.SetNetworkName(body.CIDR, body.Name)
+	if err != nil {
+		if _, ok := uerr.Of(err); ok {
+			h.fail(w, http.StatusBadRequest, err)
+		} else {
+			h.error(w, http.StatusInternalServerError, "could not save the name: "+err.Error())
+		}
+		return
+	}
+	h.success(w, map[string]string{"cidr": cidr, "name": name})
 }
 
 // uniqueNetworks drops a network listed twice (two interfaces on the same
@@ -365,6 +421,35 @@ func uniqueNetworks(nets []types.Network) []types.Network {
 		out = append(out, n)
 	}
 	return out
+}
+
+const (
+	maxBodyBytes    = 1 << 20  // 1 MB
+	maxRestoreBytes = 64 << 20 // 64 MB, far above any real backup
+)
+
+// isJSON reports whether a Content-Type header names JSON, ignoring
+// parameters such as charset.
+func isJSON(contentType string) bool {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	return err == nil && mediaType == "application/json"
+}
+
+// changesState reports whether a request can change anything, and so needs
+// the CSRF check. Every POST, PUT, PATCH and DELETE can. Of the GET routes,
+// only /api/scan does: it predates POST /api/scan/start and runs a scan
+// straight away. A browser sends the session cookie with a top-level GET
+// from another site (SameSite=Lax allows it), so without the check a link on
+// any web page could start a scan for whoever is signed in. Scripts that use
+// the API token, or send the header, are unaffected.
+func changesState(r *http.Request) bool {
+	switch r.Method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return true
+	case http.MethodGet, http.MethodHead:
+		return strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/"), "/") == "scan"
+	}
+	return false
 }
 
 // handleScan handles GET /api/scan
@@ -389,6 +474,10 @@ func (h *Handler) handleScan(w http.ResponseWriter, r *http.Request) {
 	// Validate CIDR
 	if !network.ValidateCIDR(cidr) {
 		h.fail(w, http.StatusBadRequest, invalidNetwork(cidr))
+		return
+	}
+	if !network.IsLocalScanTarget(cidr, h.knownNetworks()) {
+		h.fail(w, http.StatusBadRequest, notLocalNetwork(cidr))
 		return
 	}
 
@@ -417,6 +506,8 @@ func (h *Handler) handleScan(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !result.Success {
+		// Still an error, but keep what this machine already knew.
+		h.mergeARP(r.Context(), nil, []string{cidr})
 		h.error(w, http.StatusInternalServerError, result.Error)
 		return
 	}
@@ -478,8 +569,9 @@ func (h *Handler) scanAllNetworks(w http.ResponseWriter, r *http.Request) {
 		Timestamp:    time.Now(),
 	}
 
-	// The networks that actually completed, for the ARP-table pass below.
-	var scannedCIDRs []string
+	// The networks that completed and the ones that did not, for the ARP-table
+	// pass below.
+	var scannedCIDRs, failedCIDRs []string
 
 	for _, n := range detected {
 		summary := networkScanSummary{Network: n.CIDR}
@@ -497,6 +589,7 @@ func (h *Handler) scanAllNetworks(w http.ResponseWriter, r *http.Request) {
 			summary.Status = "failed"
 			summary.Error = err.Error()
 			result.Networks = append(result.Networks, summary)
+			failedCIDRs = append(failedCIDRs, n.CIDR)
 			continue
 		}
 
@@ -513,17 +606,12 @@ func (h *Handler) scanAllNetworks(w http.ResponseWriter, r *http.Request) {
 	// subnet cannot be swept) enrich devices by MAC rather than being listed per
 	// address, so they go through MergeIPv6Neighbors. mDNS announcements merge as
 	// an ordinary secondary source.
-	// The ARP table holds devices this machine has spoken to that did not answer
-	// nmap's ARP probe during the sweep, which is ordinary for hardware that
-	// sleeps. Restricted to the networks just scanned so container bridges and
-	// VPN peers cannot appear as LAN devices.
-	if arp := h.scanner.DiscoverARP(r.Context(), scannedCIDRs); len(arp) > 0 {
-		if err := h.store.MergeSupplemental(arp); err == nil {
-			result.Networks = append(result.Networks, networkScanSummary{
-				Network: "ARP table", Status: "scanned", DeviceCount: len(arp),
-			})
-			result.ScannedCount++
-		}
+	if known, fallback := h.mergeARP(r.Context(), scannedCIDRs, failedCIDRs); known > 0 {
+		result.Networks = append(result.Networks, networkScanSummary{
+			Network: "ARP table", Status: "scanned", DeviceCount: known,
+		})
+		result.ScannedCount++
+		result.DeviceCount += fallback
 	}
 	// An IPv6 network in the list was already scanned through the neighbour
 	// table, so running the neighbour pass again would count its devices twice.
@@ -559,6 +647,9 @@ func (h *Handler) resolveScanTargets(cidr string) ([]string, error) {
 	if !strings.EqualFold(cidr, "all") {
 		if !network.ValidateCIDR(cidr) {
 			return nil, invalidNetwork(cidr)
+		}
+		if !network.IsLocalScanTarget(cidr, h.knownNetworks()) {
+			return nil, notLocalNetwork(cidr)
 		}
 		return []string{cidr}, nil
 	}
@@ -796,6 +887,15 @@ func (h *Handler) handleScanNetworks(w http.ResponseWriter, r *http.Request) {
 				h.fail(w, http.StatusBadRequest, err)
 				return
 			}
+			// Networks added here are scanned, so they get the same limit as
+			// a scan started by hand. Exclusions only ever scan less.
+			known := h.knownNetworks()
+			for _, c := range cleaned {
+				if !network.IsLocalScanTarget(c, known) {
+					h.fail(w, http.StatusBadRequest, notLocalNetwork(c))
+					return
+				}
+			}
 			body.Networks = &cleaned
 		}
 		if body.ExcludeNetworks != nil {
@@ -1019,7 +1119,16 @@ func (h *Handler) handleBackup(w http.ResponseWriter, r *http.Request) {
 		h.error(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	data, err := json.MarshalIndent(h.store.ExportBackup(), "", "  ")
+	backup := h.store.ExportBackup()
+	// Webhook URLs can hold secrets (a Telegram bot token, a Discord key) and
+	// are masked everywhere else the API shows them. A backup made with the
+	// API token leaves them out; one made from the dashboard or with
+	// `orangutan backup` keeps them, so it can rebuild everything.
+	if h.auth != nil && h.auth.TokenAuthenticated(r) && backup.State != nil {
+		backup.State.Webhooks = nil
+		backup.WebhooksOmitted = true
+	}
+	data, err := json.MarshalIndent(backup, "", "  ")
 	if err != nil {
 		h.error(w, http.StatusInternalServerError, "could not build backup")
 		return
@@ -1049,7 +1158,24 @@ func (h *Handler) handleBackupRestore(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, http.StatusBadRequest, uerr.New("backup.notOrangutan", "that file does not look like a LAN Orangutan backup"))
 		return
 	}
+	// Extra networks in the backup will be scanned, so they get the same
+	// limit as networks added on the Settings page.
+	if backup.State != nil && backup.State.Networks != nil {
+		known := h.knownNetworks()
+		for _, c := range *backup.State.Networks {
+			if !network.IsLocalScanTarget(c, known) {
+				h.fail(w, http.StatusBadRequest, notLocalNetwork(c))
+				return
+			}
+		}
+	}
 	if err := h.store.ImportBackup(backup); err != nil {
+		// The checks on the backup's contents report input problems with a
+		// code the dashboard can translate; anything else is our fault.
+		if _, ok := uerr.Of(err); ok {
+			h.fail(w, http.StatusBadRequest, err)
+			return
+		}
 		h.error(w, http.StatusInternalServerError, "could not restore: "+err.Error())
 		return
 	}
@@ -1122,6 +1248,37 @@ func (h *Handler) scanNetwork(ctx context.Context, cidr string) (*types.ScanResu
 	h.store.SetLastDuration(cidr, result.Duration)
 
 	return result, nil
+}
+
+// mergeARP saves the devices in this machine's ARP table that belong to the
+// networks a scan just covered, and reports how many there were (known) and how
+// many of those are on a network that failed (fallback).
+//
+// On a scanned network the table fills in devices that did not answer nmap's
+// ARP probe, which is ordinary for hardware that sleeps, and the sweep's own
+// count already stands. On a failed one, such as a /8 that cannot be swept
+// before the timeout, it is all there is to show (#69), so those devices count
+// as found. Other networks are left out so container bridges and VPN peers
+// cannot appear as LAN devices.
+func (h *Handler) mergeARP(ctx context.Context, scanned, failed []string) (known, fallback int) {
+	devices := h.scanner.DiscoverARP(ctx, scanned)
+	seen := make(map[string]bool, len(devices))
+	for _, d := range devices {
+		seen[d.IP] = true
+	}
+	for _, d := range h.scanner.DiscoverARP(ctx, failed) {
+		if !seen[d.IP] {
+			devices = append(devices, d)
+			fallback++
+		}
+	}
+	if len(devices) == 0 {
+		return 0, 0
+	}
+	if err := h.store.MergeSupplemental(devices); err != nil {
+		return 0, 0
+	}
+	return len(devices), fallback
 }
 
 // handleTailscale handles GET /api/tailscale
@@ -1332,6 +1489,24 @@ var (
 	errIPRequired      = uerr.New("ip.required", "ip parameter required")
 	errNetworkRequired = uerr.New("network.required", "network parameter required")
 )
+
+func notLocalNetwork(value string) error {
+	return uerr.Newf("network.notLocal", "%q is not a local network. From here you can scan private ranges up to /16 and the networks this machine is on; list any other in the config file", "value", value)
+}
+
+// knownNetworks are the networks a scan may always cover: the ones this
+// machine is on, the ones in the config file, and the ones already saved as
+// extra networks to scan.
+func (h *Handler) knownNetworks() []string {
+	known := append([]string{}, h.cfg.Scanning.Networks...)
+	known = append(known, h.store.NetworksOrDefault(nil)...)
+	if detected, err := network.DetectNetworks(); err == nil {
+		for _, n := range detected {
+			known = append(known, n.CIDR)
+		}
+	}
+	return known
+}
 
 func invalidNetwork(value string) error {
 	return uerr.Newf("network.invalid", "%q is not a valid network (use CIDR form, e.g. 192.168.1.0/24)", "value", value)

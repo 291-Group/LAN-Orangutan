@@ -1,7 +1,10 @@
 // Package types defines the core domain types for LAN Orangutan
 package types
 
-import "time"
+import (
+	"net"
+	"time"
+)
 
 // Device represents a discovered network device
 type Device struct {
@@ -19,6 +22,10 @@ type Device struct {
 	// never overwritten, and clearing it falls back to what was discovered.
 	CustomHostname string `json:"custom_hostname,omitempty"`
 	Vendor         string `json:"vendor"`
+	// CustomVendor is a manufacturer the user gave the device, shown in place of
+	// the detected Vendor. Like CustomHostname, scans never touch it, and
+	// clearing it falls back to what was detected.
+	CustomVendor string `json:"custom_vendor,omitempty"`
 	// Type is the inferred or user-assigned device kind (Phone, Printer, TV,
 	// Router, and so on), or "" when it could not be determined.
 	Type string `json:"type,omitempty"`
@@ -70,6 +77,24 @@ func (d *Device) DisplayHostname() string {
 	return d.Hostname
 }
 
+// PrivateMAC reports whether a MAC address is locally administered: the
+// second-least-significant bit of the first octet is set, which shows as 2, 6,
+// A or E in the second character. Phones, tablets and laptops use such an
+// address in place of their maker's to protect privacy; virtual machines,
+// containers and some routers use them too. Most phones keep one per Wi-Fi
+// network, but some rotate it, so the address may not identify the device
+// for good. Empty or unparseable input is not private.
+func PrivateMAC(mac string) bool {
+	hw, err := net.ParseMAC(mac)
+	return err == nil && len(hw) > 0 && hw[0]&0x02 != 0
+}
+
+// HasPrivateMAC reports whether the device uses a private (locally
+// administered) MAC address. See PrivateMAC.
+func (d *Device) HasPrivateMAC() bool {
+	return PrivateMAC(d.MAC)
+}
+
 // IsOnline returns true if the device was seen within the last hour
 func (d *Device) IsOnline() bool {
 	return time.Since(d.LastSeen) < time.Hour
@@ -107,6 +132,11 @@ type Backup struct {
 	Devices   map[string]*Device `json:"devices"`
 	State     *ScanState         `json:"state,omitempty"`
 	Snapshots []Snapshot         `json:"snapshots"`
+	// WebhooksOmitted marks a backup made with the API token. Webhook URLs
+	// can hold secrets (bot tokens, keys), so those backups leave them out,
+	// and restoring one keeps the webhooks already set up rather than
+	// deleting them.
+	WebhooksOmitted bool `json:"webhooks_omitted,omitempty"`
 }
 
 // Network represents a detected network interface
@@ -114,9 +144,12 @@ type Network struct {
 	CIDR         string `json:"cidr"`
 	Interface    string `json:"interface"`
 	FriendlyName string `json:"friendly_name"`
-	IP           string `json:"ip"`
-	IsTailscale  bool   `json:"is_tailscale"`
-	IsWireless   bool   `json:"is_wireless"`
+	// Name is the user's own name for the network ("Home Network"), shown in
+	// place of FriendlyName. Empty when they have not named it.
+	Name        string `json:"name,omitempty"`
+	IP          string `json:"ip"`
+	IsTailscale bool   `json:"is_tailscale"`
+	IsWireless  bool   `json:"is_wireless"`
 	// IsIPv6 marks a network that is discovered rather than swept. An IPv6
 	// subnet holds 2^64 addresses, so there is nothing to sweep; devices are
 	// found by soliciting neighbours and reading the neighbour cache instead.
@@ -156,6 +189,18 @@ type ScanState struct {
 	Networks               *[]string `json:"networks,omitempty"`
 	ExcludeNetworks        *[]string `json:"exclude_networks,omitempty"`
 	OnlyConfiguredNetworks *bool     `json:"only_configured_networks,omitempty"`
+	// Away holds devices the user labelled (or otherwise curated) whose address
+	// was taken by a different device while they were gone, keyed by their MAC
+	// in upper case. The device list is keyed by address, so such a device has
+	// nowhere to stay in it; it waits here, and when its MAC turns up again at
+	// any address, its label, group, notes and the rest come back with it.
+	Away map[string]*Device `json:"away,omitempty"`
+	// SharedMACs lists MACs that have answered at more than one address at
+	// once, keyed in upper case, with when that was last seen. Such a MAC
+	// belongs to something that answers for other devices (a Wi-Fi extender
+	// that rewrites MACs, a bridge, proxy ARP), so it never identifies a
+	// device, even in a later scan where only one of them is online.
+	SharedMACs map[string]time.Time `json:"shared_macs,omitempty"`
 	// Groups is the user's device-group list, set from the Settings page. nil
 	// means "use the built-in defaults"; a non-nil slice replaces them outright,
 	// so a group can be added, renamed or removed. Renaming rewrites the group
@@ -166,6 +211,11 @@ type ScanState struct {
 	// built-in ones: rooms are personal, and an English default list would be
 	// wrong for most homes and every other language.
 	Locations []string `json:"locations,omitempty"`
+
+	// NetworkNames are the user's names for networks, keyed by CIDR
+	// ("192.168.1.0/24": "Home Network"). Kept by network rather than by
+	// interface, so a name survives restarts and every scan.
+	NetworkNames map[string]string `json:"network_names,omitempty"`
 
 	// Webhooks are the outbound notifications set up on the Settings page or
 	// with `orangutan webhook`. Each one is posted to when a device event it

@@ -40,6 +40,10 @@ type Scanner struct {
 	// can stand in for the real one without touching the network. nil means
 	// DiscoverIPv6.
 	discoverIPv6 func(context.Context) []types.Device
+
+	// knownAddresses lists the devices already in the inventory, for networks
+	// too large to sweep (see largeNetworkTargets). nil means none.
+	knownAddresses func() []string
 }
 
 // Default nmap timing for networks with no ARP (reached through a router or a
@@ -94,13 +98,28 @@ func (s *Scanner) routedTiming() (time.Duration, int) {
 // so nmap falls back to probes that wait out every empty address; tighter
 // timing there makes the sweep minutes faster and changes nothing on a LAN.
 func nmapArgs(cidr string, local bool, rtt time.Duration, retries int) []string {
+	return append(nmapOptions(local, rtt, retries), cidr)
+}
+
+// nmapListArgs is nmapArgs for a list of targets given on standard input.
+func nmapListArgs(local bool, rtt time.Duration, retries int) []string {
+	return append(nmapOptions(local, rtt, retries), "-iL", "-")
+}
+
+func nmapOptions(local bool, rtt time.Duration, retries int) []string {
 	args := []string{"-sn"}
-	if !local {
+	if local {
+		// Without root, nmap cannot use ARP and waits on every empty address.
+		// At its default pace a /22 on a Mac ran past the five minute limit;
+		// -T4, nmap's own setting for a fast network, took about 80 seconds
+		// and found the same devices.
+		args = append(args, "-T4")
+	} else {
 		args = append(args,
 			"--max-rtt-timeout", fmt.Sprintf("%dms", rtt.Milliseconds()),
 			"--max-retries", strconv.Itoa(retries))
 	}
-	return append(args, "-oX", "-", cidr)
+	return append(args, "-oX", "-")
 }
 
 // ifaceNet is one address on one interface, which is all onLocalBroadcastNet
@@ -235,11 +254,27 @@ func (s *Scanner) Scan(ctx context.Context, cidr string) (*types.ScanResult, err
 	// Try nmap first, then arp-scan, but only where arp-scan can exist. It has
 	// no Windows build, so there a failed nmap scan is the whole story, and
 	// falling through would replace the real reason with "arp-scan not found".
-	devices, scanner, err := s.scanWithNmap(ctx, cidr)
+	// A network too large to sweep within the timeout has only its likely
+	// addresses checked. arp-scan is no fallback there: it would sweep it all.
+	targets := []string{cidr}
+	large := isLargeNetwork(prefix)
+	if large {
+		targets = s.largeNetworkTargets(ctx, prefix)
+		if len(targets) == 0 {
+			return &types.ScanResult{
+				Success:   false,
+				Error:     cidr + " is too large to scan and no devices are known on it yet. Add the smaller ranges you use instead",
+				Network:   cidr,
+				Timestamp: time.Now(),
+			}, nil
+		}
+	}
+
+	devices, scanner, err := s.scanWithNmap(ctx, cidr, targets)
 	if err != nil {
 		nmapErr := err
 		var arpErr error
-		if ArpScanAvailable() {
+		if ArpScanAvailable() && !large {
 			devices, scanner, err = s.scanWithArpScan(ctx, cidr)
 			arpErr = err
 		}
@@ -336,8 +371,10 @@ func (s *Scanner) scanIPv6Network(ctx context.Context, cidr string, prefix *net.
 	}
 }
 
-// scanWithNmap performs a scan using nmap
-func (s *Scanner) scanWithNmap(ctx context.Context, cidr string) ([]types.Device, string, error) {
+// scanWithNmap performs a scan of cidr using nmap. targets is what to probe:
+// cidr itself, or a list of addresses within it, which nmap reads from
+// standard input because it can be longer than a command line may be.
+func (s *Scanner) scanWithNmap(ctx context.Context, cidr string, targets []string) ([]types.Device, string, error) {
 	// Resolve nmap by path rather than name: NmapPath also checks the standard
 	// install locations, so an install that PATH has not picked up yet still
 	// works instead of reporting the tool missing.
@@ -349,7 +386,13 @@ func (s *Scanner) scanWithNmap(ctx context.Context, cidr string) ([]types.Device
 	// Run nmap with ping scan and XML output
 	rtt, retries := s.routedTiming()
 	local := onLocalBroadcastNet(cidr, systemIfaceNets())
-	cmd := exec.CommandContext(ctx, nmapBin, nmapArgs(cidr, local, rtt, retries)...)
+	var cmd *exec.Cmd
+	if len(targets) == 1 {
+		cmd = exec.CommandContext(ctx, nmapBin, nmapArgs(targets[0], local, rtt, retries)...)
+	} else {
+		cmd = exec.CommandContext(ctx, nmapBin, nmapListArgs(local, rtt, retries)...)
+		cmd.Stdin = strings.NewReader(strings.Join(targets, "\n") + "\n")
+	}
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, "", fmt.Errorf("nmap failed: %w", err)

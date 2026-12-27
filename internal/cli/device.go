@@ -9,12 +9,14 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/291-Group/LAN-Orangutan/internal/scanner"
+	"github.com/291-Group/LAN-Orangutan/internal/storage"
 	"github.com/291-Group/LAN-Orangutan/internal/types"
 )
 
 var (
 	deviceLabel      string
 	deviceHostname   string
+	deviceVendor     string
 	deviceNotes      string
 	deviceGroup      string
 	deviceLocation   string
@@ -51,13 +53,15 @@ same object as GET /api/device?ip=<ip>: the stored record plus "online".`,
 
 var deviceSetCmd = &cobra.Command{
 	Use:   "set <ip>",
-	Short: "Change a device's label, hostname, notes, group, location, type or expected status",
+	Short: "Change a device's label, hostname, vendor, notes, group, location, type or expected status",
 	Long: `Change one or more of a device's fields. Only the flags you pass are changed.
 
   --label      A short tag shown next to the device in the list ("NAS",
                "Guest"). Pass "" to remove it.
   --hostname   Your name for the device, shown in place of the scanned one.
                Scans never overwrite it. Pass "" to go back to the scanned name.
+  --vendor     Your name for the maker, shown in place of the detected one.
+               Scans never overwrite it. Pass "" to go back to the detected one.
   --notes      Free text kept with the device: where it is plugged in, who
                owns it, a serial number. Pass "" to clear.
   --group      One of the groups in "orangutan groups" ("" for none).
@@ -67,6 +71,7 @@ var deviceSetCmd = &cobra.Command{
 	Example: `  orangutan device set 192.168.1.20 --hostname "Living Room TV" --group Family
   orangutan device set 192.168.1.20 --hostname ""
   orangutan device set 192.168.1.25 --location "Living Room"
+  orangutan device set 192.168.1.40 --vendor Sonos
   orangutan device set 192.168.1.30 --type Printer --expected
   orangutan device set 192.168.1.30 --label NAS --notes "Rack, shelf 2"`,
 	Args: cobra.ExactArgs(1),
@@ -98,6 +103,7 @@ func init() {
 	f := deviceSetCmd.Flags()
 	f.StringVar(&deviceLabel, "label", "", `Short tag shown in the list ("" to remove)`)
 	f.StringVar(&deviceHostname, "hostname", "", `Custom hostname ("" to use the scanned one)`)
+	f.StringVar(&deviceVendor, "vendor", "", `Custom vendor ("" to use the detected one)`)
 	f.StringVar(&deviceNotes, "notes", "", `Free-text notes kept with the device ("" to clear)`)
 	f.StringVar(&deviceGroup, "group", "", `Group ("" for none)`)
 	f.StringVar(&deviceLocation, "location", "", `Location ("" for none)`)
@@ -154,7 +160,15 @@ func runDeviceShow(cmd *cobra.Command, args []string) error {
 	row("IPv6", d.IPv6)
 	row("MAC", d.MAC)
 	row("Hostname", hostname)
-	row("Vendor", scanner.ResolveVendor(d.Vendor, d.MAC))
+	vendor := scanner.DeviceVendor(d)
+	if d.CustomVendor != "" {
+		detected := scanner.ResolveVendor(d.Vendor, d.MAC)
+		if detected == "" {
+			detected = "none"
+		}
+		vendor += fmt.Sprintf("  (yours; detected: %s)", detected)
+	}
+	row("Vendor", vendor)
 	row("Type", typ)
 	row("Label", d.Label)
 	row("Group", d.Group)
@@ -183,13 +197,16 @@ func runDeviceShow(cmd *cobra.Command, args []string) error {
 
 func runDeviceSet(cmd *cobra.Command, args []string) error {
 	f := cmd.Flags()
-	var label, hostname, notes, group, location, typ *string
+	var label, hostname, vendor, notes, group, location, typ *string
 	var custom, expected *bool
 	if f.Changed("label") {
 		label = &deviceLabel
 	}
 	if f.Changed("hostname") {
 		hostname = &deviceHostname
+	}
+	if f.Changed("vendor") {
+		vendor = &deviceVendor
 	}
 	if f.Changed("notes") {
 		notes = &deviceNotes
@@ -213,8 +230,8 @@ func runDeviceSet(cmd *cobra.Command, args []string) error {
 	if f.Changed("expected") {
 		expected = &deviceExpected
 	}
-	if label == nil && hostname == nil && notes == nil && group == nil && location == nil && typ == nil && expected == nil {
-		return fmt.Errorf("nothing to change: pass at least one of --label, --hostname, --notes, --group, --location, --type, --expected")
+	if label == nil && hostname == nil && vendor == nil && notes == nil && group == nil && location == nil && typ == nil && expected == nil {
+		return fmt.Errorf("nothing to change: pass at least one of --label, --hostname, --vendor, --notes, --group, --location, --type, --expected")
 	}
 
 	store, err := openStore()
@@ -224,7 +241,10 @@ func runDeviceSet(cmd *cobra.Command, args []string) error {
 	if store.GetDevice(args[0]) == nil {
 		return fmt.Errorf("no device at %s", args[0])
 	}
-	if err := store.UpdateDeviceFields(args[0], label, notes, group, expected, typ, custom, hostname, location); err != nil {
+	if err := store.EditDevice(args[0], storage.DeviceEdit{
+		Label: label, Notes: notes, Group: group, Expected: expected,
+		Type: typ, CustomType: custom, CustomHostname: hostname, CustomVendor: vendor, Location: location,
+	}); err != nil {
 		return err
 	}
 	fmt.Printf("Updated %s\n", args[0])

@@ -33,6 +33,12 @@
   "stats.missing.one": "brakujące: {count}",
   "stats.missing.few": "brakujące: {count}",
   "stats.missing.many": "brakujące: {count}",
+  "stats.privateTitle.one": "Pokaż {count} urządzenie z adresem prywatnym",
+  "stats.privateTitle.few": "Pokaż {count} urządzenia z adresem prywatnym",
+  "stats.privateTitle.many": "Pokaż {count} urządzeń z adresem prywatnym",
+  "stats.private.one": "adres prywatny: {count}",
+  "stats.private.few": "adres prywatny: {count}",
+  "stats.private.many": "adres prywatny: {count}",
   "scan.live": "Na żywo",
   "scan.scannedAgo": "skanowano {when}",
   "networks.title": "Sieci",
@@ -84,8 +90,10 @@
   "row.customHostnameTip": "Twoja nazwa tego urządzenia. Ze skanowania: {hostname}",
   "row.noHostname": "brak",
   "row.webUI": "Udostępnia interfejs WWW",
+  "row.privateMac": "To urządzenie używa zmyślonego (prywatnego) adresu MAC, jak większość telefonów, dla ochrony prywatności. Jeśli ten adres się zmieni, może pojawić się jako nowe urządzenie, bez swojej etykiety.",
   "row.security": "Bezpieczeństwo: {risks}",
   "row.unknownVendor": "Nieznany",
+  "row.privateVendor": "Adres prywatny",
   "row.edit": "Edytuj",
   "legend.label": "Co oznaczają kolory statusu",
   "legend.online": "Online",
@@ -119,5 +127,8 @@
   "snapshots.compare": "Porównaj",
   "scanProgress.title": "Skanowanie sieci...",
   "footer.shortcuts": "Naciśnij {slash}, aby wyszukać • {r}, aby odświeżyć • {t}, aby przełączyć motyw",
-  "backToTop": "Do góry"
+  "backToTop": "Do góry",
+  "edit.vendor": "Producent",
+  "row.customVendorTip": "Twoja nazwa producenta. Wykryty: {vendor}",
+  "networks.rename": "Zmień nazwę sieci"
 }

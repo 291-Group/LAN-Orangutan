@@ -33,6 +33,12 @@
   "stats.missing.one": "{count} відсутній",
   "stats.missing.few": "{count} відсутні",
   "stats.missing.many": "{count} відсутніх",
+  "stats.privateTitle.one": "Показати {count} пристрій із приватною адресою",
+  "stats.privateTitle.few": "Показати {count} пристрої з приватною адресою",
+  "stats.privateTitle.many": "Показати {count} пристроїв із приватною адресою",
+  "stats.private.one": "{count} приватна",
+  "stats.private.few": "{count} приватні",
+  "stats.private.many": "{count} приватних",
   "scan.live": "Наживо",
   "scan.scannedAgo": "скановано {when}",
   "networks.title": "Мережі",
@@ -84,8 +90,10 @@
   "row.customHostnameTip": "Ваша назва цього пристрою. Зі сканування: {hostname}",
   "row.noHostname": "немає",
   "row.webUI": "Має веб-інтерфейс",
+  "row.privateMac": "Цей пристрій використовує вигадану (приватну) MAC-адресу заради конфіденційності, як і більшість телефонів. Якщо адреса зміниться, він може з'явитися як новий пристрій, без своєї мітки.",
   "row.security": "Безпека: {risks}",
   "row.unknownVendor": "Невідомо",
+  "row.privateVendor": "Приватна адреса",
   "row.edit": "Змінити",
   "legend.label": "Що означають кольори стану",
   "legend.online": "Онлайн",
@@ -119,5 +127,8 @@
   "snapshots.compare": "Порівняти",
   "scanProgress.title": "Сканування мережі...",
   "footer.shortcuts": "Натисніть {slash} для пошуку • {r} для оновлення • {t} для зміни теми",
-  "backToTop": "Нагору"
+  "backToTop": "Нагору",
+  "edit.vendor": "Виробник",
+  "row.customVendorTip": "Ваша назва виробника. Визначено: {vendor}",
+  "networks.rename": "Перейменувати мережу"
 }

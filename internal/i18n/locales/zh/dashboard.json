@@ -13,6 +13,8 @@
   "stats.unexpected.other": "{count} 台非预期",
   "stats.missingTitle.other": "显示 {count} 台当前离线的预期设备",
   "stats.missing.other": "{count} 台缺失",
+  "stats.privateTitle.other": "显示使用私有地址的 {count} 台设备",
+  "stats.private.other": "{count} 台私有地址",
   "scan.live": "实时",
   "scan.scannedAgo": "{when}扫描",
   "networks.title": "网络",
@@ -60,8 +62,10 @@
   "row.customHostnameTip": "您为此设备设置的名称。扫描所得：{hostname}",
   "row.noHostname": "无",
   "row.webUI": "提供网页界面",
+  "row.privateMac": "此设备使用虚构的（私有）MAC 地址来保护隐私，大多数手机都是如此。如果该地址发生变化，它可能会显示为没有标签的新设备。",
   "row.security": "安全：{risks}",
   "row.unknownVendor": "未知",
+  "row.privateVendor": "私有地址",
   "row.edit": "编辑",
   "legend.label": "状态颜色的含义",
   "legend.online": "在线",
@@ -95,5 +99,8 @@
   "snapshots.compare": "比较",
   "scanProgress.title": "正在扫描网络...",
   "footer.shortcuts": "按 {slash} 搜索 • {r} 刷新 • {t} 切换主题",
-  "backToTop": "返回顶部"
+  "backToTop": "返回顶部",
+  "edit.vendor": "厂商",
+  "row.customVendorTip": "您为此设备设置的厂商。检测所得：{vendor}",
+  "networks.rename": "重命名网络"
 }

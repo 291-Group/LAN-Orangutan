@@ -64,6 +64,7 @@ func runScan(cmd *cobra.Command, args []string) error {
 	// Create scanner
 	s := scanner.New(cfg.Scanning.MinScanInterval, cfg.Scanning.EnableServiceDetection)
 	s.SetRoutedTiming(cfg.Scanning.NmapMaxRTTTimeout, cfg.Scanning.NmapMaxRetries)
+	s.SetKnownAddresses(store.DeviceAddresses)
 
 	// Determine networks to scan
 	var networks []string
@@ -121,6 +122,9 @@ func runScan(cmd *cobra.Command, args []string) error {
 		}
 
 		fmt.Printf("Scanning %s...\n", cidr)
+		if scanner.TooLargeToSweep(cidr) {
+			fmt.Println("This network is too large to check every address, so only known devices and the addresses near this machine's own are checked.")
+		}
 
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		result, err := s.Scan(ctx, cidr)

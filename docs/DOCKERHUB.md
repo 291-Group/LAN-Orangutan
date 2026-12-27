@@ -99,6 +99,7 @@ Every setting can be supplied through the environment, which overrides the confi
 | `ORANGUTAN_PASSWORD_FILE` | Read the password from a file, e.g. a Docker secret (wins over the above) |
 | `ORANGUTAN_SESSION_HOURS` | How long a login lasts (default one week) |
 | `ORANGUTAN_ALLOW_INSECURE` | Skip password protection entirely |
+| `ORANGUTAN_TRUSTED_PROXIES` | Reverse proxy addresses whose forwarding headers are trusted (comma separated) |
 | `ORANGUTAN_DATA_DIR` | Where devices and settings are stored (preset to `/var/lib/lan-orangutan`) |
 | `ORANGUTAN_SCAN_INTERVAL` | Auto-scan interval in seconds |
 | `ORANGUTAN_NETWORKS` | Extra networks to scan, comma separated |
@@ -127,7 +128,7 @@ Every setting can be supplied through the environment, which overrides the confi
 - Label, group, locate and add notes to devices, with your own group names and locations
 - Rename a device or set its type yourself, and scans keep your choice
 - Mark the devices you expect, and get told when something new appears or something goes missing
-- **Notifications** by webhook to Telegram, Discord, Slack, ntfy, Home Assistant or anything that takes JSON
+- **Notifications** by webhook to Telegram, Discord, Slack, ntfy, Gotify, Apprise, Home Assistant or anything that takes JSON
 - Snapshots to compare your network over time, backup and restore, and a shareable HTML report
 - Multi-network support, with faster scans of networks reached through a router or VPN, tuned automatically
 - **Tailscale integration**: connect, disconnect, and discover tailnet peers from inside the app

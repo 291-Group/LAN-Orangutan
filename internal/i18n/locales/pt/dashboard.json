@@ -23,6 +23,10 @@
   "stats.missingTitle.other": "Mostrar os {count} dispositivos esperados que estão offline",
   "stats.missing.one": "{count} em falta",
   "stats.missing.other": "{count} em falta",
+  "stats.privateTitle.one": "Mostrar {count} dispositivo com endereço privado",
+  "stats.privateTitle.other": "Mostrar os {count} dispositivos com endereço privado",
+  "stats.private.one": "{count} privado",
+  "stats.private.other": "{count} privados",
   "scan.live": "Ao vivo",
   "scan.scannedAgo": "analisado {when}",
   "networks.title": "Redes",
@@ -72,8 +76,10 @@
   "row.customHostnameTip": "O seu nome para este dispositivo. Analisado: {hostname}",
   "row.noHostname": "nenhum",
   "row.webUI": "Disponibiliza uma interface web",
+  "row.privateMac": "Este dispositivo usa um endereço MAC inventado (privado), como a maioria dos telefones, por privacidade. Se esse endereço mudar, ele pode aparecer como um dispositivo novo, sem o seu rótulo.",
   "row.security": "Segurança: {risks}",
   "row.unknownVendor": "Desconhecido",
+  "row.privateVendor": "Endereço privado",
   "row.edit": "Editar",
   "legend.label": "O que significam as cores de estado",
   "legend.online": "Online",
@@ -107,5 +113,8 @@
   "snapshots.compare": "Comparar",
   "scanProgress.title": "A analisar a rede...",
   "footer.shortcuts": "Prima {slash} para procurar • {r} para atualizar • {t} para mudar o tema",
-  "backToTop": "Voltar ao topo"
+  "backToTop": "Voltar ao topo",
+  "edit.vendor": "Fabricante",
+  "row.customVendorTip": "O seu nome para o fabricante. Detetado: {vendor}",
+  "networks.rename": "Mudar o nome da rede"
 }

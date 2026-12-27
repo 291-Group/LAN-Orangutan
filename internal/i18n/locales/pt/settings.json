@@ -69,7 +69,7 @@
   "storage.maxDevicesHelp": "Quando a lista ultrapassa este número, os dispositivos vistos há mais tempo são removidos primeiro (os que têm etiqueta, grupo ou notas, e os que estão online, são mantidos). 0 significa sem limite. Predefinição: {default}.",
   "storage.help": "As alterações aplicam-se de imediato: baixar estes valores pode remover logo dispositivos antigos. Guardado nesta instância, não no seu ficheiro de configuração.",
   "notifications.title": "Notificações",
-  "notifications.help": "Receba uma mensagem quando um dispositivo aparece, fica em falta ou muda de endereço. Telegram, Discord, Slack, ntfy e Home Assistant funcionam colando o respetivo URL de webhook.",
+  "notifications.help": "Receba uma mensagem quando um dispositivo aparece, fica em falta ou muda de endereço. Telegram, Discord, Slack, ntfy, Gotify, Apprise e Home Assistant funcionam colando o respetivo URL de webhook.",
   "notifications.yours": "Webhooks",
   "notifications.url": "URL do webhook",
   "notifications.urlHelp": "Os URL de webhook contêm muitas vezes um segredo, por isso, depois de guardado, só é mostrado o início do endereço.",

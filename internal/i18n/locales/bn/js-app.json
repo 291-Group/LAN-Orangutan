@@ -92,6 +92,7 @@
   "app.token.revoked": "টোকেন বাতিল হয়েছে",
   "app.error.request.invalid": "অনুরোধের বিষয়বস্তু অবৈধ",
   "app.error.network.invalid": "\"{value}\" কোনো বৈধ নেটওয়ার্ক নয় (CIDR রূপে লিখুন, যেমন 192.168.1.0/24)",
+  "app.error.network.notLocal": "\"{value}\" কোনো স্থানীয় নেটওয়ার্ক নয়। এখান থেকে /16 পর্যন্ত প্রাইভেট রেঞ্জ এবং এই মেশিনের নেটওয়ার্কগুলো স্ক্যান করা যায়; অন্য কোনোটি কনফিগ ফাইলে যোগ করুন",
   "app.error.network.required": "network প্যারামিটার প্রয়োজন",
   "app.error.ip.required": "ip প্যারামিটার প্রয়োজন",
   "app.error.action.invalid": "action এগুলোর একটি হতে হবে: {actions}",
@@ -142,5 +143,16 @@
   "app.compare.field.label": "লেবেল",
   "app.compare.field.group": "গ্রুপ",
   "app.compare.field.location": "স্থান",
-  "app.compare.field.expected": "প্রত্যাশিত"
+  "app.compare.field.expected": "প্রত্যাশিত",
+  "app.edit.noVendor": "কোনো প্রস্তুতকারক শনাক্ত হয়নি",
+  "app.edit.vendorHintDetected": "স্ক্যান কখনও আপনার দেওয়া প্রস্তুতকারক বদলায় না। শনাক্ত হওয়া প্রস্তুতকারক ({vendor}) দেখাতে খালি রাখুন।",
+  "app.edit.vendorHint": "স্ক্যান কখনও আপনার দেওয়া প্রস্তুতকারক বদলায় না। স্ক্যানে যা শনাক্ত হয় তা দেখাতে খালি রাখুন।",
+  "app.error.vendor.controlChars": "প্রস্তুতকারকে নিয়ন্ত্রণ অক্ষর থাকতে পারবে না",
+  "app.error.vendor.tooLong": "প্রস্তুতকারক {max} অক্ষরের বেশি হতে পারবে না",
+  "app.compare.field.customVendor": "আপনার দেওয়া প্রস্তুতকারক",
+  "app.error.networkName.controlChars": "নেটওয়ার্কের নামে নিয়ন্ত্রণ অক্ষর থাকতে পারবে না",
+  "app.error.networkName.tooLong": "নেটওয়ার্কের নাম {max} অক্ষরের বেশি হতে পারবে না",
+  "app.error.networkName.tooMany": "সর্বোচ্চ {max}টি নেটওয়ার্কের নাম দেওয়া যায়",
+  "app.table.resizeColumn": "কলামের প্রস্থ বদলান",
+  "app.table.resizeColumnTip": "প্রস্থ বদলাতে টেনে আনুন। সব কলাম আগের মতো করতে ডাবল-ক্লিক করুন।"
 }

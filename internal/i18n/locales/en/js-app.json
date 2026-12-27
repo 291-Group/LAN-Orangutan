@@ -92,6 +92,7 @@
   "app.token.revoked": "Token revoked",
   "app.error.request.invalid": "invalid request body",
   "app.error.network.invalid": "\"{value}\" is not a valid network (use CIDR form, e.g. 192.168.1.0/24)",
+  "app.error.network.notLocal": "\"{value}\" is not a local network. From here you can scan private ranges up to /16 and the networks this machine is on; list any other in the config file",
   "app.error.network.required": "network parameter required",
   "app.error.ip.required": "ip parameter required",
   "app.error.action.invalid": "action must be one of: {actions}",
@@ -142,5 +143,16 @@
   "app.compare.field.label": "label",
   "app.compare.field.group": "group",
   "app.compare.field.location": "location",
-  "app.compare.field.expected": "expected"
+  "app.compare.field.expected": "expected",
+  "app.edit.noVendor": "No vendor detected",
+  "app.edit.vendorHintDetected": "Scans never change your vendor. Leave blank to show the detected one ({vendor}).",
+  "app.edit.vendorHint": "Scans never change your vendor. Leave blank to show whatever a scan detects.",
+  "app.error.vendor.controlChars": "vendor cannot contain control characters",
+  "app.error.vendor.tooLong": "vendor cannot be longer than {max} characters",
+  "app.compare.field.customVendor": "your vendor",
+  "app.error.networkName.controlChars": "network name cannot contain control characters",
+  "app.error.networkName.tooLong": "network name cannot be longer than {max} characters",
+  "app.error.networkName.tooMany": "at most {max} networks can be named",
+  "app.table.resizeColumn": "Resize column",
+  "app.table.resizeColumnTip": "Drag to resize. Double-click to reset all columns."
 }

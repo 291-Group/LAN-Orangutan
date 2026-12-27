@@ -69,7 +69,7 @@
   "storage.maxDevicesHelp": "一覧がこの数を超えると、最後に確認されてから最も時間がたったデバイスから削除されます（名前、グループ、メモのあるデバイスとオンラインのデバイスは残ります）。0 は上限なしです。既定: {default}。",
   "storage.help": "変更はすぐに適用されます。値を下げると、古いデバイスがすぐに削除されることがあります。設定ファイルではなく、このインスタンスに保存されます。",
   "notifications.title": "通知",
-  "notifications.help": "デバイスが現れたとき、不在になったとき、アドレスが変わったときにメッセージを受け取れます。Telegram、Discord、Slack、ntfy、Home Assistant は、それぞれの Webhook URL を貼り付けるだけで使えます。",
+  "notifications.help": "デバイスが現れたとき、不在になったとき、アドレスが変わったときにメッセージを受け取れます。Telegram、Discord、Slack、ntfy、Gotify、Apprise、Home Assistant は、それぞれの Webhook URL を貼り付けるだけで使えます。",
   "notifications.yours": "Webhook 一覧",
   "notifications.url": "Webhook URL",
   "notifications.urlHelp": "Webhook URL には秘密の情報が含まれることが多いため、保存後はアドレスの先頭部分だけが表示されます。",

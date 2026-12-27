@@ -118,14 +118,16 @@ func (j *scanJob) snapshot() scanProgress {
 		return p
 	}
 
-	// Weight every network equally: finished ones count in full, and the
-	// current one counts as its own elapsed fraction. Cap the fraction just
-	// below 1 so a network that overruns its estimate does not appear complete
-	// while it is still working.
+	// A network that overruns its estimate has shown the estimate to be wrong,
+	// so it becomes unknown as well: "0s left" on a scan still working reads
+	// as stuck.
 	fraction := time.Since(j.networkStartedAt).Seconds() / j.estimatedSeconds
-	if fraction > 0.99 {
-		fraction = 0.99
+	if fraction >= 1 {
+		return p
 	}
+
+	// Weight every network equally: finished ones count in full, and the
+	// current one counts as its own elapsed fraction.
 	p.Percent = (float64(j.networkIndex-1) + fraction) / float64(len(j.networks)) * 100
 
 	remaining := (1 - fraction) * j.estimatedSeconds
@@ -172,8 +174,9 @@ func (j *scanJob) run(ctx context.Context, h *Handler) {
 	// state file says before every scan.
 	h.applyLiveSettings()
 
-	// The networks that actually completed, for the ARP-table pass below.
-	var scannedCIDRs []string
+	// The networks that completed and the ones that did not, for the ARP-table
+	// pass below.
+	var scannedCIDRs, failedCIDRs []string
 
 	for i, cidr := range j.networks {
 		if ctx.Err() != nil {
@@ -205,6 +208,7 @@ func (j *scanJob) run(ctx context.Context, h *Handler) {
 			summary.Status = "failed"
 			summary.Error = err.Error()
 			j.addResult(summary, 0)
+			failedCIDRs = append(failedCIDRs, cidr)
 			continue
 		}
 
@@ -218,16 +222,10 @@ func (j *scanJob) run(ctx context.Context, h *Handler) {
 	// Supplemental discovery, once for the whole job: IPv6 neighbors (an IPv6
 	// subnet cannot be swept) and mDNS announcements. Both merge as secondary
 	// sources so they enrich rather than overwrite. A cancelled job skips them.
-	// The ARP table holds devices this machine has spoken to that did not answer
-	// nmap's ARP probe during the sweep, which is ordinary for hardware that
-	// sleeps. Restricted to the networks just scanned so container bridges and
-	// VPN peers cannot appear as LAN devices.
 	j.beginDiscovery()
 	if ctx.Err() == nil {
-		if arp := h.scanner.DiscoverARP(ctx, scannedCIDRs); len(arp) > 0 {
-			if err := h.store.MergeSupplemental(arp); err == nil {
-				j.addResult(networkScanSummary{Network: "ARP table", Status: "scanned", DeviceCount: len(arp)}, 0)
-			}
+		if known, fallback := h.mergeARP(ctx, scannedCIDRs, failedCIDRs); known > 0 {
+			j.addResult(networkScanSummary{Network: "ARP table", Status: "scanned", DeviceCount: known}, fallback)
 		}
 	}
 	// An IPv6 network in the list was already scanned through the neighbour

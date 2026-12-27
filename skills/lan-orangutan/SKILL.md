@@ -23,7 +23,7 @@ nmap is required on every platform except Docker, where it is bundled.
 
 | Platform | Install |
 |---|---|
-| macOS | `brew install nmap` then `brew install 291-group/tap/lan-orangutan` |
+| macOS | `brew install lan-orangutan` (Homebrew installs nmap with it) |
 | Windows | Install nmap from nmap.org, then `scoop bucket add 291group https://github.com/291-Group/scoop-bucket` and `scoop install lan-orangutan` |
 | Debian, Ubuntu, Raspberry Pi OS | `sudo apt install nmap`, then the `.deb` for the architecture from the Releases page. Runs as a root service |
 | Fedora, RHEL | `.rpm` from the Releases page |
@@ -68,7 +68,7 @@ sudo orangutan scan all                  # Scan every detected network
 sudo orangutan scan 192.168.1.0/24       # Scan one network
 orangutan list --format json             # Every device
 orangutan list --online                  # Only what is up now
-orangutan list --type Printer            # Also --group, --location, --offline
+orangutan list --type Printer            # Also --group, --location, --offline, --private
 orangutan device show 192.168.1.20       # Everything stored for one device
 orangutan networks                       # Networks that would be scanned
 orangutan status --format json           # Tools found, storage, networks, config
@@ -76,7 +76,7 @@ orangutan status --format json           # Tools found, storage, networks, confi
 
 `scan` exits with 0 when every network was scanned, 1 when nothing could be scanned, and 2 when nmap failed everywhere but the ARP table still gave a partial list.
 
-In the CLI's JSON, `hostname` is what to show: the user's own name when one is set (`custom_hostname`), otherwise the scanned one (`scanned_hostname`). The API differs, see below. `online` is a boolean; a device counts as offline after an hour unseen.
+In the CLI's JSON, `hostname` is what to show: the user's own name when one is set (`custom_hostname`), otherwise the scanned one (`scanned_hostname`). The API differs, see below. `online` is a boolean; a device counts as offline after an hour unseen. `private_mac` (CLI and API) is true when the device uses a private, self-chosen MAC address; most phones keep one per network, but some change it, so tell the user a label on such a device may not stick rather than refusing to label it.
 
 ### Organising devices
 
@@ -113,7 +113,7 @@ orangutan export devices.csv             # Or devices.json
 
 ### Notifications
 
-LAN Orangutan can send a message when a new device joins (`new`), a device not marked expected comes online (`unexpected`), an expected device goes missing (`missing`), or a device changes address (`moved`). Telegram, Discord, Slack, ntfy and Home Assistant work by giving their webhook URL, and anything else that accepts JSON works too.
+LAN Orangutan can send a message when a new device joins (`new`), a device not marked expected comes online (`unexpected`), an expected device goes missing (`missing`), or a device changes address (`moved`). Telegram, Discord, Slack, ntfy, Gotify, Apprise and Home Assistant work by giving their webhook URL. For Gotify that is `https://<server>/message?token=<app token>`; for an Apprise API server, `http://<server>:8000/notify/<key>`, and anything else that accepts JSON works too.
 
 ```bash
 orangutan webhook add https://ntfy.sh/my-topic --name Phone --events missing,unexpected

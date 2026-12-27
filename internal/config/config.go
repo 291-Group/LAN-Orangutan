@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -108,6 +109,12 @@ type ServerConfig struct {
 	// password. Off by default: doing so exposes the API, which can modify
 	// stored data, to everyone on the network.
 	AllowInsecure bool
+
+	// TrustedProxies are reverse proxies (addresses or ranges) allowed to
+	// tell us, in X-Forwarded-For and X-Forwarded-Proto, who the visitor is
+	// and whether they used HTTPS. Empty means none: those headers are
+	// ignored, because any client could send them.
+	TrustedProxies []netip.Prefix
 }
 
 // ScanningConfig holds scanner settings
@@ -286,6 +293,8 @@ func (c *Config) setValue(section, key, value string) {
 			}
 		case "allow_insecure":
 			c.Server.AllowInsecure = parseBool(value)
+		case "trusted_proxies":
+			c.Server.TrustedProxies = ParseProxyList(value)
 		}
 	case "scanning":
 		switch key {
@@ -381,6 +390,9 @@ func (c *Config) ApplyEnv() {
 	}
 	if v := os.Getenv("ORANGUTAN_ALLOW_INSECURE"); v != "" {
 		c.Server.AllowInsecure = parseBool(v)
+	}
+	if v := os.Getenv("ORANGUTAN_TRUSTED_PROXIES"); v != "" {
+		c.Server.TrustedProxies = ParseProxyList(v)
 	}
 	if v := os.Getenv("ORANGUTAN_DATA_DIR"); v != "" {
 		c.Storage.DataDir = v
@@ -552,4 +564,22 @@ func parseMillis(v string) (time.Duration, bool) {
 		d = time.Millisecond
 	}
 	return d, true
+}
+
+// ParseProxyList reads trusted_proxies: addresses or CIDR ranges separated by
+// commas or spaces. A bare address means just that address. Anything that is
+// neither is skipped rather than trusted.
+func ParseProxyList(value string) []netip.Prefix {
+	var out []netip.Prefix
+	for _, field := range strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' }) {
+		if p, err := netip.ParsePrefix(field); err == nil {
+			out = append(out, p.Masked())
+			continue
+		}
+		if a, err := netip.ParseAddr(field); err == nil {
+			a = a.Unmap()
+			out = append(out, netip.PrefixFrom(a, a.BitLen()))
+		}
+	}
+	return out
 }
