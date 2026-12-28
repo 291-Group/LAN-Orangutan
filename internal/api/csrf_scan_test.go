@@ -88,6 +88,22 @@ func TestCSRFRefusesCrossSite(t *testing.T) {
 	}
 }
 
+// Over plain HTTP to anything but localhost a browser sends no Sec-Fetch-Site.
+// The dashboard's own calls are still identified by Origin and Content-Type
+// (GitHub #72).
+func TestCSRFAcceptsSameOriginOverPlainHTTP(t *testing.T) {
+	h, _ := newTestAPI(t)
+	req := httptest.NewRequest(http.MethodPost, "/api/groups", strings.NewReader(`{"action":"add","name":"Den"}`))
+	req.Host = "192.168.1.10:291"
+	req.Header.Set("Origin", "http://192.168.1.10:291")
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Errorf("same-origin plain HTTP POST = %d %s, want 200", rec.Code, rec.Body.String())
+	}
+}
+
 func TestRequestBodyIsCapped(t *testing.T) {
 	h, _ := newTestAPI(t)
 	// A valid request padded past the limit: without the cap it would succeed.
