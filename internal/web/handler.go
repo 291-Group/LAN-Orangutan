@@ -525,11 +525,10 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Last change is the newest of the device's latest online/offline log
-		// entry and when it was first added, so a freshly added device shows
-		// its addition time and every later transition moves it forward.
+		// entry and the last time a scan saw it.
 		lastChange := lastChanges[d.IP]
-		if d.FirstSeen.After(lastChange) {
-			lastChange = d.FirstSeen
+		if d.LastSeen.After(lastChange) {
+			lastChange = d.LastSeen
 		}
 		lastChangeText := ""
 		var lastChangeUnix int64
