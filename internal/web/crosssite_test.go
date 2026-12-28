@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -124,5 +126,71 @@ func TestLoginPageKeepsOriginIntact(t *testing.T) {
 	h.HandleLogin(rec, httptest.NewRequest(http.MethodGet, auth.LoginPath, nil))
 	if body := rec.Body.String(); !strings.Contains(body, `name="referrer" content="same-origin"`) {
 		t.Fatal("login page must set a referrer policy that leaves Origin intact")
+	}
+}
+
+// Over plain HTTP to a LAN address a browser sends no Sec-Fetch-Site, only
+// Origin. Our own forms must get through on that alone, and a form on another
+// site must not (#72).
+func TestFormsOverPlainHTTP(t *testing.T) {
+	const own = "http://192.168.1.5:291"
+	for origin, want := range map[string]int{
+		own:                    http.StatusSeeOther,
+		"http://192.168.1.6":   http.StatusForbidden,
+		"https://evil.example": http.StatusForbidden,
+		"null":                 http.StatusForbidden,
+	} {
+		h, authn, saved := newSetupHandler(t)
+		send := func(path string, next http.Handler, form url.Values) int {
+			r := formPost(path, "", form)
+			r.Host = "192.168.1.5:291"
+			r.Header.Set("Origin", origin)
+			rec := httptest.NewRecorder()
+			next.ServeHTTP(rec, r)
+			return rec.Code
+		}
+		form := url.Values{"password": {"a-good-pass-1"}, "confirm": {"a-good-pass-1"}}
+		if got := send(auth.SetupPath, setupHandler(h, saved), form); got != want {
+			t.Errorf("setup, Origin %s = %d, want %d", origin, got, want)
+		}
+		if want == http.StatusForbidden {
+			if authn.Enabled() {
+				t.Errorf("setup, Origin %s set a password", origin)
+			}
+			if _, err := authn.SetPassword("a-good-pass-1"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := send(auth.LoginPath, http.HandlerFunc(h.HandleLogin), form); got != want {
+			t.Errorf("login, Origin %s = %d, want %d", origin, got, want)
+		}
+	}
+}
+
+// "no-referrer" on a page makes the browser send "Origin: null" with its
+// forms, which is refused above. A page's own tag overrides the header the
+// server sends, so every template is checked (#72).
+func TestPagesKeepOriginOnTheirOwnForms(t *testing.T) {
+	pages, err := filepath.Glob("templates/*.html")
+	if err != nil || len(pages) == 0 {
+		t.Fatalf("no templates found: %v", err)
+	}
+	for _, page := range pages {
+		b, err := os.ReadFile(page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), `content="no-referrer"`) {
+			t.Errorf("%s: referrer policy no-referrer breaks sign in over plain HTTP; use same-origin", page)
+		}
+	}
+	for _, page := range []string{"templates/login.html", "templates/setup.html"} {
+		b, err := os.ReadFile(page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), `<meta name="referrer" content="same-origin">`) {
+			t.Errorf("%s: want referrer policy same-origin", page)
+		}
 	}
 }

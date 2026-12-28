@@ -7,6 +7,7 @@
   "forCiActions": "Aggiornamento dei controlli di build alle attuali GitHub Actions (#59)",
   "forHomebrewDocs": "Aggiornamento della guida di installazione per Homebrew ufficiale (#64)",
   "forCsvOrder": "Ordinamento dei dispositivi per indirizzo IP nell'esportazione CSV (#68)",
+  "forPlainHTTP": "Correzione dell'accesso tramite HTTP semplice (#73)",
   "community": "Idee, segnalazioni e test",
   "builtWith": "Realizzato con",
   "builtGo": "Il linguaggio e la libreria standard",

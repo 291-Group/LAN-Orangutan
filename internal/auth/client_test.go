@@ -21,8 +21,8 @@ func TestCrossSite(t *testing.T) {
 		{"link on another site", "cross-site", "", "lan:291", true},
 		{"sibling subdomain", "same-site", "", "lan:291", true},
 		{"script, no browser headers", "", "", "lan:291", false},
-		{"older browser, own origin", "", "http://lan:291", "lan:291", false},
-		{"older browser, other origin", "", "https://evil.example", "lan:291", true},
+		{"plain HTTP or older browser, own origin", "", "http://lan:291", "lan:291", false},
+		{"plain HTTP or older browser, other origin", "", "https://evil.example", "lan:291", true},
 		{"opaque origin", "", "null", "lan:291", true},
 	}
 	for _, c := range cases {

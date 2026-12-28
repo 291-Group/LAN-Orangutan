@@ -7,6 +7,7 @@
   "forCiActions": "将 GitHub 上的构建检查更新到最新版本（#59）",
   "forHomebrewDocs": "更新安装指南，改用官方 Homebrew（#64）",
   "forCsvOrder": "CSV 导出按 IP 地址排序（#68）",
+  "forPlainHTTP": "修复通过普通 HTTP 无法登录的问题（#73）",
   "community": "想法、反馈与测试",
   "builtWith": "构建基于",
   "builtGo": "编程语言与标准库",

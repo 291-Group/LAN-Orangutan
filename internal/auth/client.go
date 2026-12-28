@@ -93,8 +93,10 @@ func (a *Authenticator) IsHTTPS(r *http.Request) bool {
 // Sec-Fetch-Site is set by the browser and cannot be forged by a page. Both
 // "cross-site" and "same-site" are refused: "same-site" is a sibling
 // subdomain (another app behind the same domain), which is still a different
-// origin. Requests without the header (scripts, curl, older browsers) fall
-// back to comparing Origin with Host when a browser sent an Origin.
+// origin. Browsers send it only over HTTPS or to localhost, so a dashboard
+// opened at http://192.168.1.5:291 never gets it. Requests without it (those,
+// scripts, curl, older browsers) fall back to comparing Origin with Host when
+// a browser sent an Origin.
 func CrossSite(r *http.Request) bool {
 	switch strings.ToLower(r.Header.Get("Sec-Fetch-Site")) {
 	case "cross-site", "same-site":

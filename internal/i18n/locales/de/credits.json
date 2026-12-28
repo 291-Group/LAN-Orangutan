@@ -7,6 +7,7 @@
   "forCiActions": "Build-Prüfungen auf die aktuellen GitHub Actions umgestellt (#59)",
   "forHomebrewDocs": "Installationsanleitung auf das offizielle Homebrew umgestellt (#64)",
   "forCsvOrder": "Geräte im CSV-Export nach IP-Adresse sortiert (#68)",
+  "forPlainHTTP": "Anmeldung über einfaches HTTP behoben (#73)",
   "community": "Ideen, Meldungen und Tests",
   "builtWith": "Erstellt mit",
   "builtGo": "Die Sprache und Standardbibliothek",
