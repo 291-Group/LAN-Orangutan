@@ -99,3 +99,30 @@ func TestLoginFormSizeIsCapped(t *testing.T) {
 		t.Fatal("an oversized form was accepted")
 	}
 }
+
+// Over plain HTTP to anything but localhost a browser sends no Sec-Fetch-Site,
+// and Origin is the only thing left to say where the form came from. Signing
+// in from another machine on the network is still our own form (GitHub #72).
+func TestLoginAcceptsSameOriginFormWithoutFetchMetadata(t *testing.T) {
+	h, _ := newTestHandler(t, testPassword)
+	r := formPost(auth.LoginPath, "", url.Values{"password": {testPassword}})
+	r.Host = "192.168.1.10:291"
+	r.Header.Set("Origin", "http://192.168.1.10:291")
+	rec := httptest.NewRecorder()
+	h.HandleLogin(rec, r)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("same-origin login over plain HTTP = %d, want 303", rec.Code)
+	}
+}
+
+// The pages must not set a referrer policy that makes the browser send
+// Origin: null on their own form posts, or the check above cannot tell them
+// apart from another site's.
+func TestLoginPageKeepsOriginIntact(t *testing.T) {
+	h, _ := newTestHandler(t, testPassword)
+	rec := httptest.NewRecorder()
+	h.HandleLogin(rec, httptest.NewRequest(http.MethodGet, auth.LoginPath, nil))
+	if body := rec.Body.String(); !strings.Contains(body, `name="referrer" content="same-origin"`) {
+		t.Fatal("login page must set a referrer policy that leaves Origin intact")
+	}
+}

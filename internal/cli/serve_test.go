@@ -169,14 +169,18 @@ func TestAllowInsecureWithNoPasswordReportsNothingIgnored(t *testing.T) {
 	}
 }
 
-func TestNoReferrerHeaderOnEveryResponse(t *testing.T) {
+// same-origin keeps the address from leaving the site (no Referer is sent to
+// another origin), and unlike no-referrer it leaves the Origin header intact.
+// no-referrer turned Origin into "null" on same-origin POSTs, which the CSRF
+// check refused over plain HTTP (GitHub #72).
+func TestSecurityHeadersOnEveryResponse(t *testing.T) {
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 	})
 	rec := httptest.NewRecorder()
-	noReferrer(next).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/credits", nil))
-	if got := rec.Header().Get("Referrer-Policy"); got != "no-referrer" {
-		t.Fatalf("Referrer-Policy = %q, want no-referrer", got)
+	securityHeaders(next).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/credits", nil))
+	if got := rec.Header().Get("Referrer-Policy"); got != "same-origin" {
+		t.Fatalf("Referrer-Policy = %q, want same-origin", got)
 	}
 	// No other site may frame the pages, and types are never guessed.
 	for h, want := range map[string]string{

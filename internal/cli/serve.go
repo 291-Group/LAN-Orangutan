@@ -145,7 +145,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	server := &http.Server{
 		Addr: addr,
 		// guardHost wraps the mux to reject DNS rebinding when bound to loopback.
-		Handler:      noReferrer(guardHost(cfg.IsLoopbackBind(), mux)),
+		Handler:      securityHeaders(guardHost(cfg.IsLoopbackBind(), mux)),
 		ReadTimeout:  30 * time.Second,
 		WriteTimeout: 30 * time.Second,
 		IdleTimeout:  60 * time.Second,
@@ -278,15 +278,23 @@ func isAddrInUse(err error) bool {
 	return errors.Is(err, syscall.EADDRINUSE)
 }
 
-// noReferrer stops the browser sending this instance's address to any site the
-// user follows a link to (GitHub, a contributor's profile on the Thanks page).
-// The address is usually a private LAN IP or hostname; nobody outside the
-// network needs it, and the app never reports anything about itself. It also
-// sets the headers that stop other sites framing the pages.
-func noReferrer(next http.Handler) http.Handler {
+// securityHeaders stops the browser sending this instance's address to any
+// site the user follows a link to (GitHub, a contributor's profile on the
+// Thanks page). The address is usually a private LAN IP or hostname; nobody
+// outside the network needs it, and the app never reports anything about
+// itself. It also sets the headers that stop other sites framing the pages.
+//
+// The referrer policy is same-origin, not no-referrer. Both keep the address
+// from leaving the site, but no-referrer also makes browsers serialize the
+// Origin header as "null" on same-origin form posts and fetch calls. Browsers
+// omit Sec-Fetch-Site on plain HTTP to anything but localhost, so there the
+// CSRF check has only Origin to go on, and "null" read as a cross-site
+// request: signing in over http from another machine got "forbidden:
+// cross-site form submission" (GitHub #72).
+func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Referrer-Policy", "same-origin")
 		// No other site may show these pages inside a frame of its own, where
 		// it could lay a decoy over the dashboard and steer a click onto
 		// Delete or Restore.
