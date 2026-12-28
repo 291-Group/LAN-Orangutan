@@ -83,7 +83,6 @@
   "row.edit": "Edit",
   "legend.label": "What the status colours mean",
   "legend.online": "Online",
-  "legend.seen": "Seen recently",
   "legend.offline": "Offline",
   "legend.clipHint": "Shortened values show in full on hover",
   "footer.notScanned": "Not scanned yet · run a scan to discover devices",

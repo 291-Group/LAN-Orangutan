@@ -88,7 +88,9 @@ func sameLogDevice(logMAC, logIP, mac, ip string) bool {
 
 // AppendDeviceLogs records online/offline transitions. Entries without a
 // usable IP, event or time are ignored, as is a repeat of an event already
-// recorded for the same device within logDedupeWindow. Older entries are then
+// recorded for the same device within logDedupeWindow. An offline entry is
+// also ignored when the device's newest entry is already offline, since a
+// device stays offline until it comes online again. Older entries are then
 // trimmed to the retention window and the entry cap.
 func (s *Storage) AppendDeviceLogs(entries []types.DeviceLog) error {
 	if len(entries) == 0 {
@@ -107,6 +109,9 @@ func (s *Storage) AppendDeviceLogs(entries []types.DeviceLog) error {
 		if e.Time.IsZero() {
 			e.Time = now
 		}
+		if e.Event == types.DeviceLogOffline && s.latestEventLocked(e) == types.DeviceLogOffline {
+			continue
+		}
 		if s.duplicateLogLocked(e) {
 			continue
 		}
@@ -123,6 +128,18 @@ func (s *Storage) AppendDeviceLogs(entries []types.DeviceLog) error {
 	})
 	s.pruneLogsLocked(now)
 	return s.saveLogs()
+}
+
+// latestEventLocked returns the event of the device's newest log entry, or ""
+// when the device has no entries yet. Callers hold s.mu.
+func (s *Storage) latestEventLocked(e types.DeviceLog) string {
+	for i := len(s.logs) - 1; i >= 0; i-- {
+		prev := s.logs[i]
+		if sameLogDevice(prev.MAC, prev.IP, e.MAC, e.IP) {
+			return prev.Event
+		}
+	}
+	return ""
 }
 
 // duplicateLogLocked reports whether the same event for the same device is

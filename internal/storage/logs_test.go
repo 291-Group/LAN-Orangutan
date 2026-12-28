@@ -90,6 +90,35 @@ func TestAppendDeviceLogsDedupesRapidRepeats(t *testing.T) {
 	}
 }
 
+func TestAppendDeviceLogsSkipsRepeatOfflineUntilOnline(t *testing.T) {
+	s := newTestStorage(t)
+	now := time.Now().Truncate(time.Second)
+	appendOne := func(ev string, at time.Time) {
+		t.Helper()
+		if err := s.AppendDeviceLogs([]types.DeviceLog{{IP: "10.0.0.5", Event: ev, Time: at}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	appendOne(types.DeviceLogOffline, now.Add(-3*time.Hour))
+	// Still offline on a later scan: the newest entry is already offline, so
+	// this must not pile up another offline entry.
+	appendOne(types.DeviceLogOffline, now.Add(-2*time.Hour))
+	if _, total := s.DeviceLogs("10.0.0.5", 1, 20); total != 1 {
+		t.Fatalf("total after repeated offline = %d, want 1", total)
+	}
+
+	appendOne(types.DeviceLogOnline, now.Add(-time.Hour))
+	appendOne(types.DeviceLogOffline, now)
+	logs, total := s.DeviceLogs("10.0.0.5", 1, 20)
+	if total != 3 {
+		t.Fatalf("total after offline/online/offline = %d, want 3", total)
+	}
+	if logs[0].Event != types.DeviceLogOffline || logs[1].Event != types.DeviceLogOnline || logs[2].Event != types.DeviceLogOffline {
+		t.Errorf("entries = %+v, want newest-first offline, online, offline", logs)
+	}
+}
+
 func TestLogRetentionPrunesOldEntries(t *testing.T) {
 	s := newTestStorage(t)
 	if err := s.SetLogRetention(90); err != nil {

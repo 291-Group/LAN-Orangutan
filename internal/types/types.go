@@ -148,14 +148,16 @@ func (d *Device) HasPrivateMAC() bool {
 	return PrivateMAC(d.MAC)
 }
 
-// IsOnline returns true if the device was seen within the last hour
-func (d *Device) IsOnline() bool {
-	return time.Since(d.LastSeen) < time.Hour
-}
+// OnlineWindow is how long after it was last seen a device still counts as
+// online. There are only two states, online and offline: a device not seen
+// within this window is offline. It is a little longer than the default
+// five-minute scan interval so a present device does not flicker offline
+// between scans.
+const OnlineWindow = 10 * time.Minute
 
-// IsRecent returns true if the device was seen within the last 5 minutes
-func (d *Device) IsRecent() bool {
-	return time.Since(d.LastSeen) < 5*time.Minute
+// IsOnline returns true if the device was seen within OnlineWindow.
+func (d *Device) IsOnline() bool {
+	return time.Since(d.LastSeen) < OnlineWindow
 }
 
 // Snapshot is a saved copy of the device list at a point in time, so the network

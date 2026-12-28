@@ -26,7 +26,7 @@ const (
 	// online: either new, or back after being offline.
 	EventUnexpected = "device.unexpected"
 	// EventMissing fires when an expected device goes offline, meaning it has
-	// not been seen for an hour.
+	// not been seen for OnlineWindow.
 	EventMissing = "device.missing"
 	// EventMoved fires when a device, matched by its MAC, shows up at a new IP.
 	EventMoved = "device.moved"
@@ -39,7 +39,7 @@ var AllEvents = []string{EventNew, EventUnexpected, EventMissing, EventMoved}
 
 // offlineAfter matches types.Device.IsOnline: a device not seen for this long
 // counts as offline.
-const offlineAfter = time.Hour
+const offlineAfter = types.OnlineWindow
 
 // Change is one device event found by comparing two device lists.
 type Change struct {

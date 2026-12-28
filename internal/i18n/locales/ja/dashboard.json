@@ -69,7 +69,6 @@
   "row.edit": "編集",
   "legend.label": "状態の色の意味",
   "legend.online": "オンライン",
-  "legend.seen": "最近確認",
   "legend.offline": "オフライン",
   "legend.clipHint": "省略された値は、マウスを重ねると全体が表示されます",
   "footer.notScanned": "未スキャン · スキャンを実行してデバイスを検出してください",

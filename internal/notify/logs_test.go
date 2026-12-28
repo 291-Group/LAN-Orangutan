@@ -31,7 +31,7 @@ func TestDetectLogsOnlineAndOffline(t *testing.T) {
 		"10.0.0.6": {IP: "10.0.0.6", MAC: "AA:BB:CC:DD:EE:02", LastSeen: offlineSeen},
 	}
 
-	logs := DetectLogs(before, after, now, now, now.Add(-time.Minute))
+	logs := DetectLogs(before, after, now, now)
 	if len(logs) != 2 {
 		t.Fatalf("got %d log entries, want 2: %+v", len(logs), logs)
 	}
@@ -52,7 +52,9 @@ func TestDetectLogsOnlineAndOffline(t *testing.T) {
 	}
 }
 
-func TestDetectLogsBaselineRecordsNoOffline(t *testing.T) {
+// A device that was already offline when logs started being recorded still
+// gets its offline entry, stamped when it crossed the threshold.
+func TestDetectLogsRecordsAlreadyOfflineDevice(t *testing.T) {
 	now := time.Now()
 	seen := now.Add(-time.Hour - 30*time.Second)
 	before := map[string]*types.Device{
@@ -61,8 +63,12 @@ func TestDetectLogsBaselineRecordsNoOffline(t *testing.T) {
 	after := map[string]*types.Device{
 		"10.0.0.6": {IP: "10.0.0.6", LastSeen: seen},
 	}
-	if logs := DetectLogs(before, after, now, now, time.Time{}); len(logs) != 0 {
-		t.Errorf("baseline logged %+v, want nothing", logs)
+	logs := DetectLogs(before, after, now, now)
+	if len(logs) != 1 || logs[0].Event != types.DeviceLogOffline || logs[0].IP != "10.0.0.6" {
+		t.Fatalf("logs = %+v, want one offline entry filling in the already offline device", logs)
+	}
+	if !logs[0].Time.Equal(seen.Add(offlineAfter)) {
+		t.Errorf("offline time = %v, want %v", logs[0].Time, seen.Add(offlineAfter))
 	}
 }
 
@@ -71,7 +77,7 @@ func TestDetectLogsNewDeviceComesOnline(t *testing.T) {
 	after := map[string]*types.Device{
 		"10.0.0.9": {IP: "10.0.0.9", MAC: "AA:BB:CC:DD:EE:09", LastSeen: now},
 	}
-	logs := DetectLogs(nil, after, now, now, now.Add(-time.Minute))
+	logs := DetectLogs(nil, after, now, now)
 	if len(logs) != 1 || logs[0].Event != types.DeviceLogOnline || logs[0].IP != "10.0.0.9" {
 		t.Errorf("new device logs = %+v, want one online entry", logs)
 	}
@@ -87,5 +93,22 @@ func TestFinishRecordsDeviceLogs(t *testing.T) {
 
 	if len(store.logs) != 1 || store.logs[0].Event != types.DeviceLogOnline || store.logs[0].IP != "10.0.0.5" {
 		t.Errorf("logs = %+v, want one online entry for 10.0.0.5", store.logs)
+	}
+}
+
+func TestFinishRecordsOfflineForAlreadyOfflineDevice(t *testing.T) {
+	store := &logStore{fakeStore: newFakeStore()}
+	seen := time.Now().Add(-2 * time.Hour)
+	dev := types.Device{IP: "10.0.0.6", MAC: "AA:BB:CC:DD:EE:02", LastSeen: seen}
+	store.setDevice(dev)
+
+	scan := fastNotifier().Begin(store)
+	scan.Finish()
+
+	if len(store.logs) != 1 || store.logs[0].Event != types.DeviceLogOffline || store.logs[0].IP != "10.0.0.6" {
+		t.Fatalf("logs = %+v, want one offline entry for the already offline device", store.logs)
+	}
+	if !store.logs[0].Time.Equal(seen.Add(offlineAfter)) {
+		t.Errorf("offline entry time = %v, want %v", store.logs[0].Time, seen.Add(offlineAfter))
 	}
 }

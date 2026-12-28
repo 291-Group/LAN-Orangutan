@@ -14,12 +14,12 @@ import (
 //
 // An online entry is recorded when a device is seen online now but was not
 // online before the scan, including the first time a device is discovered. An
-// offline entry is recorded when a device crossed the offline threshold in the
-// window (offlineSince, afterAt]: a device goes offline by time passing, not by
-// a scan seeing something, so the window is what makes it fire once per
-// disappearance. A zero offlineSince is a baseline and records no offline
-// events.
-func DetectLogs(before, after map[string]*types.Device, beforeAt, afterAt, offlineSince time.Time) []types.DeviceLog {
+// offline entry is recorded for every device that is offline now (not seen for
+// OnlineWindow), stamped when it crossed the threshold. The store ignores an
+// offline entry when the device's newest log entry is already offline, so
+// repeating it on every scan fills in devices that were already offline
+// without piling up duplicates.
+func DetectLogs(before, after map[string]*types.Device, beforeAt, afterAt time.Time) []types.DeviceLog {
 	ips := make([]string, 0, len(after))
 	for ip := range after {
 		ips = append(ips, ip)
@@ -54,16 +54,13 @@ func DetectLogs(before, after map[string]*types.Device, beforeAt, afterAt, offli
 			})
 		}
 
-		if !offlineSince.IsZero() && !cur.LastSeen.IsZero() {
-			crossed := cur.LastSeen.Add(offlineAfter)
-			if crossed.After(offlineSince) && !crossed.After(afterAt) {
-				logs = append(logs, types.DeviceLog{
-					IP:    cur.IP,
-					MAC:   cur.MAC,
-					Event: types.DeviceLogOffline,
-					Time:  crossed,
-				})
-			}
+		if !cur.LastSeen.IsZero() && !onlineAt(cur, afterAt) {
+			logs = append(logs, types.DeviceLog{
+				IP:    cur.IP,
+				MAC:   cur.MAC,
+				Event: types.DeviceLogOffline,
+				Time:  cur.LastSeen.Add(offlineAfter),
+			})
 		}
 	}
 	return logs

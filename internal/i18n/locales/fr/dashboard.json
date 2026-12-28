@@ -83,7 +83,6 @@
   "row.edit": "Modifier",
   "legend.label": "Signification des couleurs de statut",
   "legend.online": "En ligne",
-  "legend.seen": "Vu récemment",
   "legend.offline": "Hors ligne",
   "legend.clipHint": "Les valeurs raccourcies s'affichent en entier au survol",
   "footer.notScanned": "Pas encore scanné · lancez un scan pour découvrir les appareils",

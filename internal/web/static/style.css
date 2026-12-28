@@ -1003,11 +1003,6 @@ body.strip-docked .stat-strip .stat-chip-filter {
     color: var(--success);
 }
 
-.status-badge.recent {
-    background: var(--warning-bg);
-    color: var(--warning);
-}
-
 .status-badge.offline {
     background: var(--bg-tertiary);
     color: var(--text-muted);
@@ -1097,7 +1092,6 @@ body.strip-docked .stat-strip .stat-chip-filter {
 }
 
 .legend-dot.online { background: var(--success); }
-.legend-dot.seen { background: var(--warning); }
 .legend-dot.offline {
     background: transparent;
     border: 1.5px solid var(--text-muted);
@@ -1401,15 +1395,10 @@ td[data-copy]:not([data-copy=""]) {
 }
 
 /* These class names must match the StatusClass values produced in
-   internal/web/handler.go: status-online, status-seen, status-offline. */
+   internal/web/handler.go: status-online, status-offline. */
 .status-indicator.status-online {
     background: var(--success);
     box-shadow: 0 0 0 3px var(--success-bg);
-}
-
-.status-indicator.status-seen {
-    background: var(--warning);
-    box-shadow: 0 0 0 3px var(--warning-bg);
 }
 
 .status-indicator.status-offline {
@@ -1423,10 +1412,6 @@ td[data-copy]:not([data-copy=""]) {
    part of border collapsing, so each row keeps its own mark. */
 .device-row.status-online td:first-child {
     box-shadow: inset 3px 0 0 var(--success);
-}
-
-.device-row.status-seen td:first-child {
-    box-shadow: inset 3px 0 0 var(--warning);
 }
 
 .device-row.status-offline td:first-child {

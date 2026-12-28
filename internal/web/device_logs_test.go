@@ -102,3 +102,39 @@ func TestDashboardShowsLastChangeAsDateTime(t *testing.T) {
 		t.Error("dashboard should fall back to the last-seen time when no log entry exists")
 	}
 }
+
+func TestDashboardOnlyShowsOnlineAndOffline(t *testing.T) {
+	h, _ := newTestHandler(t, "")
+	if err := h.store.MergeDevices([]types.Device{
+		{IP: "192.168.1.10", MAC: "74:E9:BF:9E:FE:C0", Hostname: "phone"},
+		{IP: "192.168.1.11", MAC: "74:E9:BF:9E:FE:C1", Hostname: "tablet"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Seen half an hour ago: under the old one-hour rule this was the yellow
+	// "seen recently" state, but there are only two states now.
+	stale := h.store.GetDevice("192.168.1.10")
+	stale.LastSeen = time.Now().Add(-30 * time.Minute)
+	if err := h.store.UpdateDevice(stale); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := httptest.NewRecorder()
+	h.handleIndex(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("index status = %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `data-status="online"`) {
+		t.Error("dashboard should mark the freshly seen device online")
+	}
+	if !strings.Contains(body, `data-status="offline"`) {
+		t.Error("dashboard should mark the device not seen for 30 minutes offline")
+	}
+	if strings.Contains(body, "status-seen") || strings.Contains(body, `data-status="seen"`) {
+		t.Error("dashboard should not have a third yellow status state")
+	}
+	if strings.Contains(body, "legend-dot seen") {
+		t.Error("status legend should only list online and offline")
+	}
+}

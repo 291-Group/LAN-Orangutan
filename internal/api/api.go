@@ -218,7 +218,7 @@ func (h *Handler) handleDevices(w http.ResponseWriter, r *http.Request) {
 
 // deviceOut is a device as the API returns it: the stored record plus whether
 // it is online now, which a script would otherwise have to work out from
-// last_seen and the one-hour rule itself, and whether its MAC is a private
+// last_seen and the 10-minute rule itself, and whether its MAC is a private
 // (locally administered) one that may change.
 type deviceOut struct {
 	*types.Device

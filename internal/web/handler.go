@@ -552,12 +552,9 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 			dv.Type = scanner.Classify(resolvedVendor, d.Hostname, nil)
 		}
 
-		if d.IsRecent() {
+		if d.IsOnline() {
 			dv.Status = "online"
 			dv.StatusClass = "status-online"
-		} else if d.IsOnline() {
-			dv.Status = "seen"
-			dv.StatusClass = "status-seen"
 		} else {
 			dv.Status = "offline"
 			dv.StatusClass = "status-offline"

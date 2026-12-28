@@ -454,7 +454,7 @@ function filterDevices() {
 
         const matchSearch = !search || text.includes(search);
         const matchStatus = statusFilter === 'all' ||
-            (statusFilter === 'online' && (status === 'online' || status === 'recent')) ||
+            (statusFilter === 'online' && status === 'online') ||
             (statusFilter === 'offline' && status === 'offline');
         const matchGroup = groupFilter === 'all' || group === groupFilter;
         const matchLocation = locationFilter === 'all' || (row.dataset.location || '') === locationFilter;
@@ -1150,9 +1150,9 @@ function compareRows(a, b, column) {
             valB = (b.dataset[column] || '').toLowerCase();
             break;
         case 'status':
-            const order = { online: 0, recent: 1, offline: 2 };
-            valA = order[a.dataset.status] ?? 3;
-            valB = order[b.dataset.status] ?? 3;
+            const order = { online: 0, offline: 1 };
+            valA = order[a.dataset.status] ?? 2;
+            valB = order[b.dataset.status] ?? 2;
             break;
         case 'lastchange':
             valA = parseInt(a.dataset.lastchange) || 0;

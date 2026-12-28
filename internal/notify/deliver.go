@@ -124,7 +124,7 @@ func (s *Scan) Finish() []Change {
 	changes = append(changes, DetectMissing(after, since, now)...)
 	changes = s.n.dedupe(changes, now)
 	if sink, ok := s.store.(logSink); ok {
-		if logs := DetectLogs(s.before, after, s.at, now, since); len(logs) > 0 {
+		if logs := DetectLogs(s.before, after, s.at, now); len(logs) > 0 {
 			_ = sink.AppendDeviceLogs(logs)
 		}
 	}

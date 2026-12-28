@@ -69,7 +69,6 @@
   "row.edit": "编辑",
   "legend.label": "状态颜色的含义",
   "legend.online": "在线",
-  "legend.seen": "近期出现",
   "legend.offline": "离线",
   "legend.clipHint": "鼠标悬停可查看被截短内容的完整值",
   "footer.notScanned": "尚未扫描 · 运行扫描以发现设备",

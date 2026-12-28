@@ -169,7 +169,7 @@ func TestDetectMissing(t *testing.T) {
 	}{
 		{
 			name:    "crossed the threshold since the last check",
-			devices: devs(exp("10.0.0.1", t0.Add(-62*time.Minute))),
+			devices: devs(exp("10.0.0.1", t0.Add(-12*time.Minute))),
 			since:   t0.Add(-5 * time.Minute), now: t0,
 			want: []string{"device.missing 10.0.0.1"},
 		},
@@ -181,13 +181,13 @@ func TestDetectMissing(t *testing.T) {
 		},
 		{
 			name:    "still online",
-			devices: devs(exp("10.0.0.1", t0.Add(-30*time.Minute))),
+			devices: devs(exp("10.0.0.1", t0.Add(-2*time.Minute))),
 			since:   t0.Add(-5 * time.Minute), now: t0,
 			want: []string{},
 		},
 		{
 			name:    "not expected",
-			devices: devs(types.Device{IP: "10.0.0.1", LastSeen: t0.Add(-62 * time.Minute)}),
+			devices: devs(types.Device{IP: "10.0.0.1", LastSeen: t0.Add(-12 * time.Minute)}),
 			since:   t0.Add(-5 * time.Minute), now: t0,
 			want: []string{},
 		},

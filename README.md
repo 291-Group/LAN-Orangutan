@@ -209,7 +209,7 @@ sudo orangutan serve --allow-insecure  # No password at all (see Security)
 # List devices
 orangutan list                         # List all devices
 orangutan list --online                # List online devices only
-orangutan list --offline               # Devices not seen for an hour
+orangutan list --offline               # Devices not seen for 10 minutes
 orangutan list --format json           # JSON output
 orangutan list --format csv            # Same columns as "orangutan export"
 orangutan list --type Printer          # Only one device type
@@ -336,7 +336,7 @@ and choose which events it gets:
 |---|---|
 | `device.new` | A device is seen for the first time |
 | `device.unexpected` | A device you have not marked as expected comes online: a new one, or one back after being offline |
-| `device.missing` | A device you marked as expected has not been seen for an hour |
+| `device.missing` | A device you marked as expected has not been seen for 10 minutes |
 | `device.moved` | A device (matched by its MAC address) shows up at a new IP address |
 
 Each event fires once per change, not on every scan: a device that stays

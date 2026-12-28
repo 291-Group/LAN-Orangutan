@@ -34,7 +34,7 @@ var listCmd = &cobra.Command{
 
 Narrow the list with --online or --offline, or by --group, --location or
 --type (all matched regardless of case). A device is online when it was seen
-within the last hour, the same rule the web interface and the API use.
+within the last 10 minutes, the same rule the web interface and the API use.
 
 --private shows only devices using a private MAC address, one the device
 chose itself instead of its maker's (the second character is 2, 6, A or E).

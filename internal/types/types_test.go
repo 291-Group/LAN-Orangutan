@@ -1,6 +1,9 @@
 package types
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 // The second character of a MAC decides it: 2, 6, A or E means the device
 // chose the address itself (locally administered) instead of using its
@@ -27,5 +30,16 @@ func TestPrivateMAC(t *testing.T) {
 	}
 	if !(&Device{MAC: "a2:b4:c6:d8:e0:f2"}).HasPrivateMAC() {
 		t.Error("HasPrivateMAC should follow PrivateMAC")
+	}
+}
+
+func TestIsOnlineUsesOnlineWindow(t *testing.T) {
+	fresh := &Device{LastSeen: time.Now().Add(-2 * time.Minute)}
+	if !fresh.IsOnline() {
+		t.Error("device seen 2 minutes ago should be online")
+	}
+	stale := &Device{LastSeen: time.Now().Add(-OnlineWindow - time.Minute)}
+	if stale.IsOnline() {
+		t.Error("device not seen within OnlineWindow should be offline")
 	}
 }

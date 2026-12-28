@@ -69,7 +69,6 @@
   "row.edit": "편집",
   "legend.label": "상태 색상의 의미",
   "legend.online": "온라인",
-  "legend.seen": "최근 확인",
   "legend.offline": "오프라인",
   "legend.clipHint": "잘린 값은 마우스를 올리면 전체가 표시됩니다",
   "footer.notScanned": "아직 스캔하지 않음 · 스캔을 실행해 기기를 찾으세요",
