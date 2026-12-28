@@ -54,7 +54,7 @@
   "table.label": "라벨",
   "table.group": "그룹",
   "table.location": "위치",
-  "table.lastSeen": "마지막 확인",
+  "table.lastSeen": "마지막 변화",
   "table.actions": "작업",
   "row.changedAddress": "주소 변경됨",
   "row.wasAddress": ", 이전 {ip}",

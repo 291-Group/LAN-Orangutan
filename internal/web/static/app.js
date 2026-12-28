@@ -1154,9 +1154,9 @@ function compareRows(a, b, column) {
             valA = order[a.dataset.status] ?? 3;
             valB = order[b.dataset.status] ?? 3;
             break;
-        case 'lastseen':
-            valA = parseInt(a.dataset.lastseen) || 0;
-            valB = parseInt(b.dataset.lastseen) || 0;
+        case 'lastchange':
+            valA = parseInt(a.dataset.lastchange) || 0;
+            valB = parseInt(b.dataset.lastchange) || 0;
             break;
         default:
             valA = a.dataset[column] || '';

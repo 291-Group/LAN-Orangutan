@@ -54,7 +54,7 @@
   "table.label": "标签",
   "table.group": "分组",
   "table.location": "位置",
-  "table.lastSeen": "最近出现",
+  "table.lastSeen": "最近变化",
   "table.actions": "操作",
   "row.changedAddress": "地址已变更",
   "row.wasAddress": "，之前为 {ip}",

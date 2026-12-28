@@ -54,7 +54,7 @@
   "table.label": "名前",
   "table.group": "グループ",
   "table.location": "場所",
-  "table.lastSeen": "最終確認",
+  "table.lastSeen": "最終変化",
   "table.actions": "操作",
   "row.changedAddress": "アドレス変更",
   "row.wasAddress": "、以前は {ip}",

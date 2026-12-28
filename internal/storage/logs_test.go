@@ -238,3 +238,40 @@ func TestBackupRoundTripIncludesDeviceLogs(t *testing.T) {
 		t.Errorf("newest restored event = %q, want offline", logs[0].Event)
 	}
 }
+
+func TestLastChangeTimesFollowsDeviceIdentity(t *testing.T) {
+	s := newTestStorage(t)
+	const mac = "74:E9:BF:9E:FE:C0"
+	if err := s.MergeDevices([]types.Device{
+		{IP: "192.168.1.50", MAC: mac},
+		{IP: "192.168.1.60"},
+		{IP: "192.168.1.70", MAC: "AA:BB:CC:DD:EE:01"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now().Truncate(time.Second)
+	oldest := now.Add(-2 * time.Hour)
+	newest := now.Add(-10 * time.Minute)
+	// The device moved address after the first event; its newest event is the
+	// offline one at the new address, so the MAC match must follow it.
+	if err := s.AppendDeviceLogs([]types.DeviceLog{
+		{IP: "192.168.1.10", MAC: mac, Event: types.DeviceLogOnline, Time: oldest},
+		{IP: "192.168.1.50", MAC: mac, Event: types.DeviceLogOffline, Time: newest},
+		{IP: "192.168.1.60", Event: types.DeviceLogOnline, Time: now.Add(-30 * time.Minute)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	devices := s.GetDevices()
+	changes := s.LastChangeTimes(devices)
+	if got := changes["192.168.1.50"]; !got.Equal(newest) {
+		t.Errorf("last change for MAC device = %v, want %v", got, newest)
+	}
+	if got := changes["192.168.1.60"]; !got.Equal(now.Add(-30 * time.Minute)) {
+		t.Errorf("last change for IP-only device = %v, want %v", got, now.Add(-30*time.Minute))
+	}
+	if _, ok := changes["192.168.1.70"]; ok {
+		t.Error("device with no log entries should not have a last change")
+	}
+}

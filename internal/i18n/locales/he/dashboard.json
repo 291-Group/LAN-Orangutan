@@ -82,7 +82,7 @@
   "table.label": "תווית",
   "table.group": "קבוצה",
   "table.location": "מיקום",
-  "table.lastSeen": "נצפה לאחרונה",
+  "table.lastSeen": "שינוי אחרון",
   "table.actions": "פעולות",
   "row.changedAddress": "הכתובת השתנתה",
   "row.wasAddress": ", קודם ⁦{ip}⁩",

@@ -82,7 +82,7 @@
   "table.label": "Имя",
   "table.group": "Группа",
   "table.location": "Расположение",
-  "table.lastSeen": "Последний раз",
+  "table.lastSeen": "Последнее изменение",
   "table.actions": "Действия",
   "row.changedAddress": "Адрес изменён",
   "row.wasAddress": ", ранее {ip}",

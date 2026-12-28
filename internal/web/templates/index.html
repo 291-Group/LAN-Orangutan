@@ -292,7 +292,7 @@ orangutan export out.csv</code></pre>
                             <th data-sort="label" onclick="sortTable('label')">{{t $.Lang "dashboard.table.label"}} <span class="sort-icon">↕</span></th>
                             <th data-sort="group" onclick="sortTable('group')">{{t $.Lang "dashboard.table.group"}} <span class="sort-icon">↕</span></th>
                             <th data-sort="location" onclick="sortTable('location')">{{t $.Lang "dashboard.table.location"}} <span class="sort-icon">↕</span></th>
-                            <th data-sort="lastseen" onclick="sortTable('lastseen')">{{t $.Lang "dashboard.table.lastSeen"}} <span class="sort-icon">↕</span></th>
+                            <th data-sort="lastchange" onclick="sortTable('lastchange')">{{t $.Lang "dashboard.table.lastSeen"}} <span class="sort-icon">↕</span></th>
                             <th>{{t $.Lang "dashboard.table.actions"}}</th>
                         </tr>
                     </thead>
@@ -324,7 +324,7 @@ orangutan export out.csv</code></pre>
                             data-unexpected="{{if and .IsOnline (not .Expected)}}1{{end}}"
                             data-missing="{{if and .Expected (not .IsOnline)}}1{{end}}"
                             data-private="{{if .HasPrivateMAC}}1{{end}}"
-                            data-lastseen="{{.LastSeenUnix}}">
+                            data-lastchange="{{.LastChangeUnix}}">
                             <td data-label="{{t $.Lang "dashboard.table.status"}}">
                                 <span class="status-indicator {{.StatusClass}}"></span>
                             </td>
@@ -349,7 +349,7 @@ orangutan export out.csv</code></pre>
                                 </select>
                             </td>
                             <td class="location-cell{{if not .Location}} cell-empty{{end}}" data-label="{{t $.Lang "dashboard.table.location"}}">{{.Location}}</td>
-                            <td class="time-cell" data-label="{{t $.Lang "dashboard.table.lastSeen"}}" data-relative-time="{{.LastSeenUnix}}">{{.TimeAgo}}</td>
+                            <td class="time-cell" data-label="{{t $.Lang "dashboard.table.lastSeen"}}" data-lastchange="{{.LastChangeUnix}}">{{if .LastChange}}{{.LastChange}}{{else}}<span style="color:var(--text-muted)">-</span>{{end}}</td>
                             <td class="actions-cell" data-label="{{t $.Lang "dashboard.table.actions"}}">
                                 <button class="btn-icon" onclick="editDevice('{{.IP}}')" data-tip="{{t $.Lang "dashboard.row.edit"}}" aria-label="{{t $.Lang "dashboard.row.edit"}}"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                                 <button class="btn-icon danger" onclick="deleteDevice('{{.IP}}')" data-tip="{{t $.Lang "common.delete"}}" aria-label="{{t $.Lang "common.delete"}}"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6"/><path d="M10 11v6M14 11v6"/></svg></button>

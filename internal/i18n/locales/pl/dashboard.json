@@ -82,7 +82,7 @@
   "table.label": "Etykieta",
   "table.group": "Grupa",
   "table.location": "Lokalizacja",
-  "table.lastSeen": "Ostatnio widziane",
+  "table.lastSeen": "Ostatnia zmiana",
   "table.actions": "Akcje",
   "row.changedAddress": "Zmieniony adres",
   "row.wasAddress": ", wcześniej {ip}",

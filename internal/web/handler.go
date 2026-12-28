@@ -131,10 +131,10 @@ type PageData struct {
 // DeviceView is a device with computed display properties
 type DeviceView struct {
 	*types.Device
-	Status       string
-	StatusClass  string
-	TimeAgo      string
-	LastSeenUnix int64
+	Status         string
+	StatusClass    string
+	LastChange     string
+	LastChangeUnix int64
 
 	// Vendor shadows the stored value so it can be resolved for records that
 	// predate the built-in manufacturer database.
@@ -492,10 +492,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // handleIndex renders the main dashboard
 func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
-	lang := i18n.FromRequest(r)
-
 	// Get devices
 	devices := h.store.GetDevices()
+	lastChanges := h.store.LastChangeTimes(devices)
 
 	// Convert to view models
 	var deviceViews []*DeviceView
@@ -525,10 +524,24 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 			resolvedVendor = d.CustomVendor
 		}
 
+		// Last change is the latest online/offline log entry, falling back to
+		// the last time the device was seen when no entry exists yet (for
+		// example right after upgrading, before the next transition).
+		lastChange := lastChanges[d.IP]
+		if lastChange.IsZero() {
+			lastChange = d.LastSeen
+		}
+		lastChangeText := ""
+		var lastChangeUnix int64
+		if !lastChange.IsZero() {
+			lastChangeText = lastChange.Local().Format("2006-01-02 15:04")
+			lastChangeUnix = lastChange.Unix()
+		}
+
 		dv := &DeviceView{
 			Device:         d,
-			TimeAgo:        timeAgo(lang, d.LastSeen),
-			LastSeenUnix:   d.LastSeen.Unix(),
+			LastChange:     lastChangeText,
+			LastChangeUnix: lastChangeUnix,
 			Vendor:         resolvedVendor,
 			DetectedVendor: detectedVendor,
 			Type:           d.Type,

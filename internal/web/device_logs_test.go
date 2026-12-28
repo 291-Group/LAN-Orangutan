@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/291-Group/LAN-Orangutan/internal/types"
 )
@@ -45,5 +46,50 @@ func TestDashboardShowsMACInChosenFormat(t *testing.T) {
 	}
 	if strings.Contains(body, "74:E9:BF:9E:FE:C0") {
 		t.Error("dashboard should not also show the colon MAC format")
+	}
+}
+
+func TestDashboardShowsLastChangeAsDateTime(t *testing.T) {
+	h, _ := newTestHandler(t, "")
+	loc := time.Local
+	seen := time.Date(2026, 12, 28, 10, 0, 0, 0, loc)
+	if err := h.store.MergeDevices([]types.Device{
+		{IP: "192.168.1.10", MAC: "74:E9:BF:9E:FE:C0", Hostname: "phone"},
+		{IP: "192.168.1.11", MAC: "74:E9:BF:9E:FE:C1", Hostname: "tablet"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// MergeDevices stamps LastSeen with now, so pin the log-free device to a
+	// known earlier sighting to check the fallback.
+	tablet := h.store.GetDevice("192.168.1.11")
+	tablet.LastSeen = seen
+	if err := h.store.UpdateDevice(tablet); err != nil {
+		t.Fatal(err)
+	}
+	change := time.Date(2026, 12, 28, 13, 52, 0, 0, loc)
+	if err := h.store.AppendDeviceLogs([]types.DeviceLog{{
+		IP: "192.168.1.10", MAC: "74:E9:BF:9E:FE:C0", Event: types.DeviceLogOffline, Time: change,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := httptest.NewRecorder()
+	h.handleIndex(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("index status = %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "Last Change") {
+		t.Error("table header should be labelled Last Change")
+	}
+	if strings.Contains(body, "Last Seen") {
+		t.Error("table header should no longer say Last Seen")
+	}
+	if !strings.Contains(body, "2026-12-28 13:52") {
+		t.Error("dashboard should show the latest online/offline time as YYYY-MM-DD HH:MM")
+	}
+	// A device with no log entries yet falls back to when it was last seen.
+	if !strings.Contains(body, "2026-12-28 10:00") {
+		t.Error("dashboard should fall back to last seen when no log entry exists")
 	}
 }

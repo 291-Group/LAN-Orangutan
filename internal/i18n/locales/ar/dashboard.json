@@ -124,7 +124,7 @@
   "table.label": "التسمية",
   "table.group": "المجموعة",
   "table.location": "المكان",
-  "table.lastSeen": "آخر ظهور",
+  "table.lastSeen": "آخر تغيير",
   "table.actions": "الإجراءات",
   "row.changedAddress": "تغيّر العنوان",
   "row.wasAddress": "، كان ⁦{ip}⁩",

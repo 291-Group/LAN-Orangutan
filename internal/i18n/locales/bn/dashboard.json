@@ -68,7 +68,7 @@
   "table.label": "লেবেল",
   "table.group": "গ্রুপ",
   "table.location": "স্থান",
-  "table.lastSeen": "সর্বশেষ দেখা",
+  "table.lastSeen": "সর্বশেষ পরিবর্তন",
   "table.actions": "কাজ",
   "row.changedAddress": "ঠিকানা বদলেছে",
   "row.wasAddress": ", আগে ছিল {ip}",

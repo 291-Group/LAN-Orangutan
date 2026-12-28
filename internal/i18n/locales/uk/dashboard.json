@@ -82,7 +82,7 @@
   "table.label": "Мітка",
   "table.group": "Група",
   "table.location": "Розташування",
-  "table.lastSeen": "Востаннє",
+  "table.lastSeen": "Остання зміна",
   "table.actions": "Дії",
   "row.changedAddress": "Змінено адресу",
   "row.wasAddress": ", раніше {ip}",

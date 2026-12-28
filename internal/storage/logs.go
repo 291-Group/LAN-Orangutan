@@ -318,6 +318,51 @@ func (s *Storage) DeviceLogs(ip string, page, pageSize int) ([]types.DeviceLog, 
 	return out, total
 }
 
+// LastChangeTimes returns, for each device keyed by its IP, the time of the
+// most recent online/offline log entry. Devices without a matching entry are
+// omitted. Entries follow the same identity rule as DeviceLogs: by MAC when
+// both the device and the entry carry one, by IP otherwise.
+func (s *Storage) LastChangeTimes(devices map[string]*types.Device) map[string]time.Time {
+	defer s.readLock()()
+
+	latestByMAC := make(map[string]time.Time)
+	latestByIP := make(map[string]time.Time)  // entries with no MAC
+	latestAnyIP := make(map[string]time.Time) // entries with or without MAC
+	for _, e := range s.logs {
+		if e.MAC != "" {
+			k := normMAC(e.MAC)
+			if e.Time.After(latestByMAC[k]) {
+				latestByMAC[k] = e.Time
+			}
+		} else if e.Time.After(latestByIP[e.IP]) {
+			latestByIP[e.IP] = e.Time
+		}
+		if e.Time.After(latestAnyIP[e.IP]) {
+			latestAnyIP[e.IP] = e.Time
+		}
+	}
+
+	out := make(map[string]time.Time, len(devices))
+	for ip, d := range devices {
+		if d == nil {
+			continue
+		}
+		var t time.Time
+		if d.MAC != "" {
+			t = latestByMAC[normMAC(d.MAC)]
+			if lt := latestByIP[ip]; lt.After(t) {
+				t = lt
+			}
+		} else {
+			t = latestAnyIP[ip]
+		}
+		if !t.IsZero() {
+			out[ip] = t
+		}
+	}
+	return out
+}
+
 // cleanDeviceLogs keeps only well-formed log entries, sorted oldest first and
 // capped at maxDeviceLogs. It is used when restoring a backup.
 func cleanDeviceLogs(logs []types.DeviceLog) []types.DeviceLog {
