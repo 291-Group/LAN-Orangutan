@@ -524,12 +524,12 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 			resolvedVendor = d.CustomVendor
 		}
 
-		// Last change is the latest online/offline log entry, falling back to
-		// the last time the device was seen when no entry exists yet (for
-		// example right after upgrading, before the next transition).
+		// Last change is the newest of the device's latest online/offline log
+		// entry and when it was first added, so a freshly added device shows
+		// its addition time and every later transition moves it forward.
 		lastChange := lastChanges[d.IP]
-		if lastChange.IsZero() {
-			lastChange = d.LastSeen
+		if d.FirstSeen.After(lastChange) {
+			lastChange = d.FirstSeen
 		}
 		lastChangeText := ""
 		var lastChangeUnix int64

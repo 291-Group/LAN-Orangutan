@@ -59,11 +59,19 @@ func TestDashboardShowsLastChangeAsDateTime(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// MergeDevices stamps LastSeen with now, so pin the log-free device to a
-	// known earlier sighting to check the fallback.
+	// MergeDevices stamps FirstSeen and LastSeen with now, so pin the log-free
+	// device to a known addition time and a later sighting: the column must
+	// show the addition time, not the last-seen time.
+	added := time.Date(2026, 12, 28, 9, 5, 0, 0, loc)
 	tablet := h.store.GetDevice("192.168.1.11")
+	tablet.FirstSeen = added
 	tablet.LastSeen = seen
 	if err := h.store.UpdateDevice(tablet); err != nil {
+		t.Fatal(err)
+	}
+	phone := h.store.GetDevice("192.168.1.10")
+	phone.FirstSeen = time.Date(2026, 12, 28, 8, 0, 0, 0, loc)
+	if err := h.store.UpdateDevice(phone); err != nil {
 		t.Fatal(err)
 	}
 	change := time.Date(2026, 12, 28, 13, 52, 0, 0, loc)
@@ -88,8 +96,9 @@ func TestDashboardShowsLastChangeAsDateTime(t *testing.T) {
 	if !strings.Contains(body, "2026-12-28 13:52") {
 		t.Error("dashboard should show the latest online/offline time as YYYY-MM-DD HH:MM")
 	}
-	// A device with no log entries yet falls back to when it was last seen.
-	if !strings.Contains(body, "2026-12-28 10:00") {
-		t.Error("dashboard should fall back to last seen when no log entry exists")
+	// A device with no log entries yet shows when it was first added, even
+	// though it has been seen more recently since.
+	if !strings.Contains(body, "2026-12-28 09:05") {
+		t.Error("dashboard should fall back to the first-added time when no log entry exists")
 	}
 }
