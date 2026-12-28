@@ -105,16 +105,29 @@ func (n *Notifier) Begin(store Store) *Scan {
 	return &Scan{n: n, store: store, before: store.GetDevices(), at: time.Now()}
 }
 
+// logSink is the optional part of a store that persists device logs. Keeping
+// it separate from Store lets the webhook tests use a store without logs.
+type logSink interface {
+	AppendDeviceLogs([]types.DeviceLog) error
+}
+
 // Finish compares the device list with the one recorded by Begin, checks for
-// expected devices that have gone missing, and hands the events to the webhooks
-// that want them. Delivery happens in the background, so Finish returns at once
-// and never slows the scan down. It returns the events found, for tests.
+// expected devices that have gone missing, records online/offline transitions
+// in the device log, and hands the events to the webhooks that want them.
+// Delivery happens in the background, so Finish returns at once and never slows
+// the scan down. It returns the events found, for tests.
 func (s *Scan) Finish() []Change {
 	now := time.Now()
 	after := s.store.GetDevices()
 	changes := Detect(s.before, after, s.at, now)
-	changes = append(changes, DetectMissing(after, s.store.AdvanceMissingCheck(now), now)...)
+	since := s.store.AdvanceMissingCheck(now)
+	changes = append(changes, DetectMissing(after, since, now)...)
 	changes = s.n.dedupe(changes, now)
+	if sink, ok := s.store.(logSink); ok {
+		if logs := DetectLogs(s.before, after, s.at, now, since); len(logs) > 0 {
+			_ = sink.AppendDeviceLogs(logs)
+		}
+	}
 	if len(changes) > 0 {
 		s.n.dispatch(s.store, changes)
 	}

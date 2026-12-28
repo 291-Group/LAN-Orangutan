@@ -3154,3 +3154,85 @@ img.login-logo {
 .form-help .mono {
     overflow-wrap: anywhere;
 }
+
+/* Device log pop-up */
+.ip-cell .log-btn {
+    margin-inline-start: 0.5rem;
+    padding: 0.15rem 0.5rem;
+    font-size: 0.75rem;
+    vertical-align: middle;
+}
+
+.logs-ip {
+    font-weight: 400;
+    color: var(--text-muted);
+    font-size: 0.85em;
+    margin-inline-start: 0.4rem;
+}
+
+.logs-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+.logs-table th,
+.logs-table td {
+    text-align: start;
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.logs-table th {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.logs-time {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.log-event {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.log-event.online {
+    color: var(--success);
+    background: var(--success-bg);
+}
+
+.log-event.offline {
+    color: var(--danger);
+    background: var(--danger-bg);
+}
+
+.logs-empty {
+    text-align: center !important;
+    color: var(--text-muted);
+    padding: 1.25rem !important;
+}
+
+.logs-error {
+    color: var(--danger);
+}
+
+.logs-pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 0.9rem;
+}
+
+.logs-pager .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}

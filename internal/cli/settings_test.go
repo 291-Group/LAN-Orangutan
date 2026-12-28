@@ -82,3 +82,34 @@ func TestSetSettingRejectsUnknownKeyAndBadBool(t *testing.T) {
 		t.Fatal("continuous_scan should be off")
 	}
 }
+
+func TestSetLogRetentionAndMACFormat(t *testing.T) {
+	store := testStore(t)
+	if err := setSetting(store, "log_retention_days", "30"); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.LogRetentionDaysOrDefault(90); got != 30 {
+		t.Fatalf("log retention = %d, want 30", got)
+	}
+	if err := setSetting(store, "mac_format", "hyphen"); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.MACFormatOrDefault("colon"); got != "hyphen" {
+		t.Fatalf("mac_format = %q, want hyphen", got)
+	}
+	if err := setSetting(store, "mac_format", "bogus"); err == nil {
+		t.Fatal("an unknown MAC format must be refused")
+	}
+	if err := resetSetting(store, "log_retention_days"); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.LogRetentionDaysOrDefault(90); got != 90 {
+		t.Fatalf("reset log retention = %d, want 90", got)
+	}
+	if err := resetSetting(store, "mac_format"); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.MACFormatOrDefault("colon"); got != "colon" {
+		t.Fatalf("reset mac_format = %q, want colon", got)
+	}
+}

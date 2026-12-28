@@ -130,5 +130,11 @@
   "backToTop": "Наверх",
   "edit.vendor": "Производитель",
   "row.customVendorTip": "Ваше название производителя. Определено: {vendor}",
-  "networks.rename": "Переименовать сеть"
+  "networks.rename": "Переименовать сеть",
+  "row.logs": "Журналы",
+  "logs.title": "Журнал устройства",
+  "logs.time": "Время",
+  "logs.event": "Событие",
+  "logs.prev": "Назад",
+  "logs.next": "Вперёд"
 }

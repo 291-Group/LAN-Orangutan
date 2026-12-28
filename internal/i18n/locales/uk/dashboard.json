@@ -130,5 +130,11 @@
   "backToTop": "Нагору",
   "edit.vendor": "Виробник",
   "row.customVendorTip": "Ваша назва виробника. Визначено: {vendor}",
-  "networks.rename": "Перейменувати мережу"
+  "networks.rename": "Перейменувати мережу",
+  "row.logs": "Журнали",
+  "logs.title": "Журнал пристрою",
+  "logs.time": "Час",
+  "logs.event": "Подія",
+  "logs.prev": "Назад",
+  "logs.next": "Далі"
 }

@@ -110,5 +110,9 @@
   "about.title": "À propos",
   "about.text": "LAN Orangutan est un outil de découverte et de surveillance réseau qui vous aide à garder un œil sur les appareils de votre réseau local.",
   "scan.title": "Scan du réseau...",
-  "api.accessOff": "Les jetons d'API sont désactivés sur cette instance ({setting} dans config.ini), les scripts ne peuvent donc pas s'en servir pour s'authentifier. Réactivez le réglage et redémarrez pour utiliser l'API."
+  "api.accessOff": "Les jetons d'API sont désactivés sur cette instance ({setting} dans config.ini), les scripts ne peuvent donc pas s'en servir pour s'authentifier. Réactivez le réglage et redémarrez pour utiliser l'API.",
+  "storage.logRetention": "Jours de conservation des journaux",
+  "storage.logRetentionHelp": "Les entrées en ligne et hors ligne plus anciennes que ce nombre de jours sont supprimées. 0 les conserve indéfiniment. Par défaut : {default}.",
+  "appearance.macFormat": "Format des adresses MAC",
+  "appearance.macFormatHelp": "Mode d'affichage des adresses MAC dans le tableau des appareils."
 }

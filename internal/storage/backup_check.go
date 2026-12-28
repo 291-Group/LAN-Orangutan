@@ -71,7 +71,11 @@ func checkBackupState(st *types.ScanState) error {
 	}
 	clamp(st.RetentionDays, 0, backupMaxRetentionDays)
 	clamp(st.MaxDevices, 0, backupMaxDevices)
+	clamp(st.LogRetentionDays, 0, backupMaxRetentionDays)
 	clamp(st.ScanInterval, backupMinScanInterval, backupMaxScanInterval)
+	if st.MACFormat != nil && !types.ValidMACFormat(*st.MACFormat) {
+		return uerr.Newf("macFormat.invalid", "unknown MAC format %q (choose colon or hyphen)", "value", *st.MACFormat)
+	}
 
 	for _, list := range []*[]string{st.Networks, st.ExcludeNetworks} {
 		if list == nil {

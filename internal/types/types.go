@@ -2,9 +2,62 @@
 package types
 
 import (
+	"encoding/hex"
 	"net"
+	"strings"
 	"time"
 )
+
+// MAC address display formats. The stored MAC is always the canonical
+// upper-case colon form; these only change how the dashboard shows it.
+const (
+	// MACFormatColon renders D8:5E:D3:43:15:9C.
+	MACFormatColon = "colon"
+	// MACFormatHyphen renders 74e9-bf9e-fec0 (lower case, 4-4-4 groups).
+	MACFormatHyphen = "hyphen"
+)
+
+// ValidMACFormat reports whether format is one the dashboard can show.
+func ValidMACFormat(format string) bool {
+	return format == MACFormatColon || format == MACFormatHyphen
+}
+
+// FormatMAC renders a MAC address in the chosen display format. Anything that
+// does not parse as a six-octet hardware address is returned unchanged, so a
+// placeholder or malformed record is never mangled. An unknown format falls
+// back to the standard colon form.
+func FormatMAC(mac, format string) string {
+	hw, err := net.ParseMAC(mac)
+	if err != nil || len(hw) != 6 {
+		return mac
+	}
+	h := hex.EncodeToString(hw)
+	if format == MACFormatHyphen {
+		return h[0:4] + "-" + h[4:8] + "-" + h[8:12]
+	}
+	h = strings.ToUpper(h)
+	return h[0:2] + ":" + h[2:4] + ":" + h[4:6] + ":" + h[6:8] + ":" + h[8:10] + ":" + h[10:12]
+}
+
+// DeviceLog is one online or offline transition recorded for a device, shown
+// in the dashboard's log pop-up and returned by the device logs API.
+type DeviceLog struct {
+	IP    string    `json:"ip"`
+	MAC   string    `json:"mac,omitempty"`
+	Event string    `json:"event"`
+	Time  time.Time `json:"time"`
+}
+
+// The two device log events.
+const (
+	DeviceLogOnline  = "online"
+	DeviceLogOffline = "offline"
+)
+
+// ValidDeviceLogEvent reports whether event is one of the recorded log events.
+func ValidDeviceLogEvent(event string) bool {
+	return event == DeviceLogOnline || event == DeviceLogOffline
+}
 
 // Device represents a discovered network device
 type Device struct {
@@ -132,6 +185,8 @@ type Backup struct {
 	Devices   map[string]*Device `json:"devices"`
 	State     *ScanState         `json:"state,omitempty"`
 	Snapshots []Snapshot         `json:"snapshots"`
+	// Logs are the recorded device online/offline transitions.
+	Logs []DeviceLog `json:"logs,omitempty"`
 	// WebhooksOmitted marks a backup made with the API token. Webhook URLs
 	// can hold secrets (bot tokens, keys), so those backups leave them out,
 	// and restoring one keeps the webhooks already set up rather than
@@ -173,6 +228,13 @@ type ScanState struct {
 	// devices forever / no cap).
 	RetentionDays *int `json:"retention_days,omitempty"`
 	MaxDevices    *int `json:"max_devices,omitempty"`
+	// LogRetentionDays is a runtime override for how long device online and
+	// offline logs are kept, in days. nil means "use the configured default";
+	// 0 keeps logs forever.
+	LogRetentionDays *int `json:"log_retention_days,omitempty"`
+	// MACFormat is a runtime override for how MAC addresses are shown in the
+	// dashboard ("colon" or "hyphen"). nil means "use the configured default".
+	MACFormat *string `json:"mac_format,omitempty"`
 	// EnableServiceDetection is a runtime override for the opt-in port probe, set
 	// from the Settings page. nil means "use the configured default".
 	EnableServiceDetection *bool `json:"enable_service_detection,omitempty"`

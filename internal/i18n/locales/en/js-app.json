@@ -154,5 +154,10 @@
   "app.error.networkName.tooLong": "network name cannot be longer than {max} characters",
   "app.error.networkName.tooMany": "at most {max} networks can be named",
   "app.table.resizeColumn": "Resize column",
-  "app.table.resizeColumnTip": "Drag to resize. Double-click to reset all columns."
+  "app.table.resizeColumnTip": "Drag to resize. Double-click to reset all columns.",
+  "app.logs.empty": "No logs for this device yet",
+  "app.logs.online": "Online",
+  "app.logs.offline": "Offline",
+  "app.logs.page": "Page {page} of {pages}",
+  "app.error.macFormat.invalid": "Unknown MAC format (choose colon or hyphen)"
 }

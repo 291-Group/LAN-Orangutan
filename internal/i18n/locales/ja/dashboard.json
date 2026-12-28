@@ -102,5 +102,11 @@
   "backToTop": "トップへ戻る",
   "edit.vendor": "メーカー",
   "row.customVendorTip": "メーカーに付けた名前。検出結果: {vendor}",
-  "networks.rename": "ネットワーク名を変更"
+  "networks.rename": "ネットワーク名を変更",
+  "row.logs": "ログ",
+  "logs.title": "デバイスのログ",
+  "logs.time": "時刻",
+  "logs.event": "イベント",
+  "logs.prev": "前へ",
+  "logs.next": "次へ"
 }

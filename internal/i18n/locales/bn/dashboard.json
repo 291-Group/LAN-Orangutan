@@ -116,5 +116,11 @@
   "backToTop": "উপরে ফিরুন",
   "edit.vendor": "প্রস্তুতকারক",
   "row.customVendorTip": "প্রস্তুতকারকের জন্য আপনার দেওয়া নাম। শনাক্ত হয়েছে: {vendor}",
-  "networks.rename": "নেটওয়ার্কের নাম বদলান"
+  "networks.rename": "নেটওয়ার্কের নাম বদলান",
+  "row.logs": "লগ",
+  "logs.title": "ডিভাইসের লগ",
+  "logs.time": "সময়",
+  "logs.event": "ঘটনা",
+  "logs.prev": "পূর্ববর্তী",
+  "logs.next": "পরবর্তী"
 }

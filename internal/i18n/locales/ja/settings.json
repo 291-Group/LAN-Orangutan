@@ -110,5 +110,9 @@
   "about.title": "このアプリについて",
   "about.text": "LAN Orangutan は、ローカルネットワーク上のデバイスを把握するためのネットワーク検出・監視ツールです。",
   "scan.title": "ネットワークをスキャン中...",
-  "api.accessOff": "このインスタンスでは API トークンが無効です（config.ini の {setting}）。スクリプトはトークンでサインインできません。有効に戻して再起動すると API を使えます。"
+  "api.accessOff": "このインスタンスでは API トークンが無効です（config.ini の {setting}）。スクリプトはトークンでサインインできません。有効に戻して再起動すると API を使えます。",
+  "storage.logRetention": "ログの保持日数",
+  "storage.logRetentionHelp": "この日数より古いオンライン・オフラインのログは削除されます。0 で無期限に保持します。既定: {default}。",
+  "appearance.macFormat": "MAC アドレスの表示形式",
+  "appearance.macFormatHelp": "デバイス一覧で MAC アドレスを表示する形式。"
 }

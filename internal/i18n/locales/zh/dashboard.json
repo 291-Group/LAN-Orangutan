@@ -102,5 +102,11 @@
   "backToTop": "返回顶部",
   "edit.vendor": "厂商",
   "row.customVendorTip": "您为此设备设置的厂商。检测所得：{vendor}",
-  "networks.rename": "重命名网络"
+  "networks.rename": "重命名网络",
+  "row.logs": "日志",
+  "logs.title": "设备日志",
+  "logs.time": "时间",
+  "logs.event": "事件",
+  "logs.prev": "上一页",
+  "logs.next": "下一页"
 }

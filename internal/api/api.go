@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/netip"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -133,6 +134,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleDevices(w, r)
 	case path == "device":
 		h.handleDevice(w, r)
+	case path == "device/logs":
+		h.handleDeviceLogs(w, r)
 	case path == "devices/mark-expected":
 		h.handleMarkAllExpected(w, r)
 	case path == "networks":
@@ -361,6 +364,61 @@ func (h *Handler) handleDevice(w http.ResponseWriter, r *http.Request) {
 	default:
 		h.error(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
+}
+
+// handleDeviceLogs handles GET /api/device/logs?ip=<ip>&page=<n>&page_size=<n>,
+// returning one page of the device's online/offline log, newest first.
+func (h *Handler) handleDeviceLogs(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		h.error(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	ip := r.URL.Query().Get("ip")
+	if ip == "" {
+		h.fail(w, http.StatusBadRequest, errIPRequired)
+		return
+	}
+	if h.store.GetDevice(ip) == nil {
+		h.fail(w, http.StatusNotFound, uerr.Newf("device.notFound", "no device at %s", "ip", ip))
+		return
+	}
+
+	page := queryInt(r, "page", 1)
+	if page < 1 {
+		page = 1
+	}
+	pageSize := queryInt(r, "page_size", 20)
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+
+	logs, total := h.store.DeviceLogs(ip, page, pageSize)
+	pages := (total + pageSize - 1) / pageSize
+	h.success(w, map[string]interface{}{
+		"ip":        ip,
+		"logs":      logs,
+		"total":     total,
+		"page":      page,
+		"page_size": pageSize,
+		"pages":     pages,
+	})
+}
+
+// queryInt reads a whole-number query parameter, returning def when it is
+// missing or not a number.
+func queryInt(r *http.Request, name string, def int) int {
+	v := r.URL.Query().Get(name)
+	if v == "" {
+		return def
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return def
+	}
+	return n
 }
 
 // handleMarkAllExpected handles POST /api/devices/mark-expected, setting or
@@ -1206,6 +1264,10 @@ func (h *Handler) handleBackupRestore(w http.ResponseWriter, r *http.Request) {
 		h.error(w, http.StatusInternalServerError, "restored, but could not apply limits: "+err.Error())
 		return
 	}
+	if err := h.store.SetLogRetention(h.store.LogRetentionDaysOrDefault(h.cfg.Storage.LogRetentionDays)); err != nil {
+		h.error(w, http.StatusInternalServerError, "restored, but could not apply log retention: "+err.Error())
+		return
+	}
 	h.scanner.SetServiceDetection(h.store.ServiceDetectionEnabled(h.cfg.Scanning.EnableServiceDetection))
 	h.success(w, map[string]string{"message": "backup restored"})
 }
@@ -1219,6 +1281,9 @@ func (h *Handler) applyLiveSettings() {
 		h.store.MaxDevicesOrDefault(h.cfg.Storage.MaxDevices),
 	); err != nil {
 		log.Printf("could not apply storage limits: %v", err)
+	}
+	if err := h.store.SetLogRetention(h.store.LogRetentionDaysOrDefault(h.cfg.Storage.LogRetentionDays)); err != nil {
+		log.Printf("could not apply log retention: %v", err)
 	}
 	h.scanner.SetServiceDetection(h.store.ServiceDetectionEnabled(h.cfg.Scanning.EnableServiceDetection))
 }
@@ -1380,50 +1445,133 @@ const (
 	maxMaxDevicesCap = 1000000
 )
 
+// optionalInt distinguishes an absent JSON field from an explicit null: Set
+// reports the field was present, and a nil Value means it was null.
+type optionalInt struct {
+	Set   bool
+	Value *int
+}
+
+func (o *optionalInt) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	if string(b) == "null" {
+		o.Value = nil
+		return nil
+	}
+	var v int
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	o.Value = &v
+	return nil
+}
+
+// optionalString is optionalInt for string settings.
+type optionalString struct {
+	Set   bool
+	Value *string
+}
+
+func (o *optionalString) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	if string(b) == "null" {
+		o.Value = nil
+		return nil
+	}
+	var v string
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	o.Value = &v
+	return nil
+}
+
 // handleSettings handles GET/POST /api/settings.
 //
 // Settings the user edits from the dashboard are stored as overrides in the data
 // directory, never written back to config.ini, so a file the user maintains by
 // hand is left untouched. GET reports each value, its config default, and whether
 // an override is in effect; POST saves overrides and applies them immediately.
-// Only the storage limits are editable so far; scan interval and theme are
-// reported for information.
+// A field that is sent as JSON null clears its override (falling back to the
+// config default); a field left out of the body is not changed.
 func (h *Handler) handleSettings(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		h.success(w, h.settingsView())
 
 	case http.MethodPost:
-		// Both fields are sent every time: a number sets the override, JSON null
-		// clears it (falling back to the config default).
 		var body struct {
-			RetentionDays *int `json:"retention_days"`
-			MaxDevices    *int `json:"max_devices"`
+			RetentionDays    optionalInt    `json:"retention_days"`
+			MaxDevices       optionalInt    `json:"max_devices"`
+			LogRetentionDays optionalInt    `json:"log_retention_days"`
+			MACFormat        optionalString `json:"mac_format"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			h.fail(w, http.StatusBadRequest, errInvalidBody)
 			return
 		}
-		if body.RetentionDays != nil {
-			v := clampInt(*body.RetentionDays, 0, maxRetentionDays)
-			body.RetentionDays = &v
+		if body.MACFormat.Set && body.MACFormat.Value != nil {
+			f := strings.ToLower(strings.TrimSpace(*body.MACFormat.Value))
+			if !types.ValidMACFormat(f) {
+				h.fail(w, http.StatusBadRequest, uerr.Newf("macFormat.invalid", "unknown MAC format %q (choose colon or hyphen)", "value", *body.MACFormat.Value))
+				return
+			}
+			body.MACFormat.Value = &f
 		}
-		if body.MaxDevices != nil {
-			v := clampInt(*body.MaxDevices, 0, maxMaxDevicesCap)
-			body.MaxDevices = &v
+		if body.RetentionDays.Set || body.MaxDevices.Set {
+			retention, maxDevices := h.store.GetLimitOverrides()
+			if body.RetentionDays.Set {
+				retention = nil
+				if body.RetentionDays.Value != nil {
+					v := clampInt(*body.RetentionDays.Value, 0, maxRetentionDays)
+					retention = &v
+				}
+			}
+			if body.MaxDevices.Set {
+				maxDevices = nil
+				if body.MaxDevices.Value != nil {
+					v := clampInt(*body.MaxDevices.Value, 0, maxMaxDevicesCap)
+					maxDevices = &v
+				}
+			}
+			if err := h.store.SetLimitOverrides(retention, maxDevices); err != nil {
+				h.error(w, http.StatusInternalServerError, "could not save settings: "+err.Error())
+				return
+			}
+			// Apply immediately so the new retention window and cap take effect
+			// now, not just on the next scan.
+			if err := h.store.SetLimits(
+				h.store.RetentionDaysOrDefault(h.cfg.Storage.RetentionDays),
+				h.store.MaxDevicesOrDefault(h.cfg.Storage.MaxDevices),
+			); err != nil {
+				h.error(w, http.StatusInternalServerError, "could not apply settings: "+err.Error())
+				return
+			}
 		}
-		if err := h.store.SetLimitOverrides(body.RetentionDays, body.MaxDevices); err != nil {
-			h.error(w, http.StatusInternalServerError, "could not save settings: "+err.Error())
-			return
+		if body.LogRetentionDays.Set {
+			var days *int
+			if body.LogRetentionDays.Value != nil {
+				v := clampInt(*body.LogRetentionDays.Value, 0, maxRetentionDays)
+				days = &v
+			}
+			if err := h.store.SetLogRetentionOverride(days); err != nil {
+				h.error(w, http.StatusInternalServerError, "could not save settings: "+err.Error())
+				return
+			}
+			if err := h.store.SetLogRetention(h.store.LogRetentionDaysOrDefault(h.cfg.Storage.LogRetentionDays)); err != nil {
+				h.error(w, http.StatusInternalServerError, "could not apply settings: "+err.Error())
+				return
+			}
 		}
-		// Apply immediately so the new retention window and cap take effect now,
-		// not just on the next scan.
-		if err := h.store.SetLimits(
-			h.store.RetentionDaysOrDefault(h.cfg.Storage.RetentionDays),
-			h.store.MaxDevicesOrDefault(h.cfg.Storage.MaxDevices),
-		); err != nil {
-			h.error(w, http.StatusInternalServerError, "could not apply settings: "+err.Error())
-			return
+		if body.MACFormat.Set {
+			if err := h.store.SetMACFormatOverride(body.MACFormat.Value); err != nil {
+				if _, ok := uerr.Of(err); ok {
+					h.fail(w, http.StatusBadRequest, err)
+				} else {
+					h.error(w, http.StatusInternalServerError, "could not save settings: "+err.Error())
+				}
+				return
+			}
 		}
 		h.success(w, h.settingsView())
 
@@ -1443,9 +1591,16 @@ func (h *Handler) settingsView() map[string]interface{} {
 			"overridden": override != nil,
 		}
 	}
+	macFormat := h.store.MACFormatOrDefault(h.cfg.UI.MACFormat)
 	return map[string]interface{}{
-		"retention_days": field(rOver, h.cfg.Storage.RetentionDays),
-		"max_devices":    field(mOver, h.cfg.Storage.MaxDevices),
+		"retention_days":     field(rOver, h.cfg.Storage.RetentionDays),
+		"max_devices":        field(mOver, h.cfg.Storage.MaxDevices),
+		"log_retention_days": field(h.store.GetLogRetentionOverride(), h.cfg.Storage.LogRetentionDays),
+		"mac_format": map[string]interface{}{
+			"value":      macFormat,
+			"default":    h.cfg.UI.MACFormat,
+			"overridden": h.store.GetMACFormatOverride() != nil,
+		},
 		// Reported for information; changed through /api/scan/interval.
 		"scan_interval": h.store.ScanIntervalOrDefault(h.cfg.Scanning.ScanInterval),
 		"theme":         h.cfg.UI.Theme,

@@ -165,5 +165,10 @@
   "app.error.networkName.tooLong": "nazwa sieci jest za długa (limit znaków: {max})",
   "app.error.networkName.tooMany": "można nazwać najwyżej tyle sieci: {max}",
   "app.table.resizeColumn": "Zmień szerokość kolumny",
-  "app.table.resizeColumnTip": "Przeciągnij, aby zmienić szerokość. Kliknij dwukrotnie, aby przywrócić wszystkie kolumny."
+  "app.table.resizeColumnTip": "Przeciągnij, aby zmienić szerokość. Kliknij dwukrotnie, aby przywrócić wszystkie kolumny.",
+  "app.logs.empty": "Brak dziennika dla tego urządzenia",
+  "app.logs.online": "Online",
+  "app.logs.offline": "Offline",
+  "app.logs.page": "Strona {page} z {pages}",
+  "app.error.macFormat.invalid": "Nieznany format MAC (wybierz colon lub hyphen)"
 }

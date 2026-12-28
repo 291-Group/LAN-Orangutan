@@ -49,6 +49,7 @@ func (s *Storage) ExportBackup() types.Backup {
 			st.NetworkNames[k] = v
 		}
 	}
+	logs := append([]types.DeviceLog(nil), s.logs...)
 	unlock()
 
 	snaps := []types.Snapshot{}
@@ -65,6 +66,7 @@ func (s *Storage) ExportBackup() types.Backup {
 		Devices:   devices,
 		State:     &st,
 		Snapshots: snaps,
+		Logs:      logs,
 	}
 }
 
@@ -100,14 +102,19 @@ func (s *Storage) ImportBackup(b types.Backup) error {
 	if s.state.LastDuration == nil {
 		s.state.LastDuration = make(map[string]float64)
 	}
+	s.logs = cleanDeviceLogs(b.Logs)
 	errD := s.saveDevices()
 	errS := s.saveState()
+	errL := s.saveLogs()
 	s.mu.Unlock()
 	if errD != nil {
 		return errD
 	}
 	if errS != nil {
 		return errS
+	}
+	if errL != nil {
+		return errL
 	}
 	return s.replaceSnapshots(b.Snapshots)
 }

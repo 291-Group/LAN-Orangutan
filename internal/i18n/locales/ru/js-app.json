@@ -176,5 +176,10 @@
   "app.error.networkName.tooLong": "Имя сети не может быть длиннее {max} символов",
   "app.error.networkName.tooMany": "Можно назвать не больше {max} сетей",
   "app.table.resizeColumn": "Изменить ширину столбца",
-  "app.table.resizeColumnTip": "Перетащите, чтобы изменить ширину. Дважды щёлкните, чтобы сбросить все столбцы."
+  "app.table.resizeColumnTip": "Перетащите, чтобы изменить ширину. Дважды щёлкните, чтобы сбросить все столбцы.",
+  "app.logs.empty": "Для этого устройства ещё нет записей",
+  "app.logs.online": "В сети",
+  "app.logs.offline": "Не в сети",
+  "app.logs.page": "Страница {page} из {pages}",
+  "app.error.macFormat.invalid": "Неизвестный формат MAC (выберите двоеточие или дефис)"
 }

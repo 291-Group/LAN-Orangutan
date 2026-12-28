@@ -143,5 +143,10 @@
   "app.error.networkName.tooLong": "네트워크 이름은 {max}자를 넘을 수 없습니다",
   "app.error.networkName.tooMany": "이름을 지정할 수 있는 네트워크는 최대 {max}개입니다",
   "app.table.resizeColumn": "열 너비 조정",
-  "app.table.resizeColumnTip": "끌어서 너비를 조정합니다. 두 번 클릭하면 모든 열이 원래대로 돌아갑니다."
+  "app.table.resizeColumnTip": "끌어서 너비를 조정합니다. 두 번 클릭하면 모든 열이 원래대로 돌아갑니다.",
+  "app.logs.empty": "이 기기에 대한 로그가 아직 없습니다",
+  "app.logs.online": "온라인",
+  "app.logs.offline": "오프라인",
+  "app.logs.page": "{page} / {pages} 페이지",
+  "app.error.macFormat.invalid": "알 수 없는 MAC 형식입니다 (콜론 또는 하이픈 선택)"
 }

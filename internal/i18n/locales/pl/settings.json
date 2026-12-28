@@ -110,5 +110,9 @@
   "about.title": "O programie",
   "about.text": "LAN Orangutan to narzędzie do wykrywania i monitorowania sieci, które pomaga śledzić urządzenia w sieci lokalnej.",
   "scan.title": "Skanowanie sieci...",
-  "api.accessOff": "Tokeny API są wyłączone w tej instancji ({setting} w config.ini), więc skrypty nie mogą się nimi logować. Włącz je ponownie i uruchom ponownie, aby korzystać z API."
+  "api.accessOff": "Tokeny API są wyłączone w tej instancji ({setting} w config.ini), więc skrypty nie mogą się nimi logować. Włącz je ponownie i uruchom ponownie, aby korzystać z API.",
+  "storage.logRetention": "Dni przechowywania dzienników",
+  "storage.logRetentionHelp": "Wpisy online i offline starsze niż ta liczba dni są usuwane. 0 przechowuje je bezterminowo. Domyślnie: {default}.",
+  "appearance.macFormat": "Format adresu MAC",
+  "appearance.macFormatHelp": "Sposób wyświetlania adresów MAC w tabeli urządzeń."
 }

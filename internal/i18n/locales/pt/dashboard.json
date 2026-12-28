@@ -116,5 +116,11 @@
   "backToTop": "Voltar ao topo",
   "edit.vendor": "Fabricante",
   "row.customVendorTip": "O seu nome para o fabricante. Detetado: {vendor}",
-  "networks.rename": "Mudar o nome da rede"
+  "networks.rename": "Mudar o nome da rede",
+  "row.logs": "Registros",
+  "logs.title": "Registro do dispositivo",
+  "logs.time": "Hora",
+  "logs.event": "Evento",
+  "logs.prev": "Anterior",
+  "logs.next": "Próxima"
 }

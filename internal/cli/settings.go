@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/291-Group/LAN-Orangutan/internal/storage"
+	"github.com/291-Group/LAN-Orangutan/internal/types"
 	"github.com/291-Group/LAN-Orangutan/internal/uerr"
 )
 
@@ -32,7 +33,7 @@ const (
 var settingKeys = []string{
 	"continuous_scan", "scan_interval", "enable_service_detection",
 	"networks", "exclude_networks", "only_configured_networks",
-	"max_devices", "retention_days",
+	"max_devices", "retention_days", "log_retention_days", "mac_format",
 }
 
 var settingsFormat string
@@ -56,6 +57,8 @@ Keys:
   only_configured_networks   yes or no
   max_devices                0 for no limit
   retention_days             0 to keep devices forever
+  log_retention_days         0 to keep device logs forever
+  mac_format                 colon (D8:5E:D3:43:15:9C) or hyphen (74e9-bf9e-fec0)
 
 The theme is chosen in each browser and is not a server setting.`,
 	Args: cobra.NoArgs,
@@ -105,6 +108,12 @@ var settingsResetCmd = &cobra.Command{
 			if err := store.SetLimitOverrides(nil, nil); err != nil {
 				return fmt.Errorf("failed to save settings: %w", err)
 			}
+			if err := store.SetLogRetentionOverride(nil); err != nil {
+				return fmt.Errorf("failed to save settings: %w", err)
+			}
+			if err := store.SetMACFormatOverride(nil); err != nil {
+				return fmt.Errorf("failed to save settings: %w", err)
+			}
 			fmt.Println("Removed every override; the config file applies again")
 			return nil
 		}
@@ -133,6 +142,8 @@ func settingRows(store *storage.Storage) []settingRow {
 	continuous, interval, serviceDetection := store.GetScanOverrides()
 	networks, exclude, onlyConfigured := store.GetNetworkOverrides()
 	retention, maxDevices := store.GetLimitOverrides()
+	logRetention := store.GetLogRetentionOverride()
+	macFormat := store.GetMACFormatOverride()
 	rows := []settingRow{
 		{"continuous_scan", yesNo(store.ContinuousScanEnabled(cfg.Scanning.ContinuousScan)), yesNo(cfg.Scanning.ContinuousScan), continuous != nil},
 		{"scan_interval", strconv.Itoa(store.ScanIntervalOrDefault(cfg.Scanning.ScanInterval)), strconv.Itoa(cfg.Scanning.ScanInterval), interval != nil},
@@ -142,6 +153,8 @@ func settingRows(store *storage.Storage) []settingRow {
 		{"only_configured_networks", yesNo(store.OnlyConfiguredOrDefault(cfg.Scanning.OnlyConfiguredNetworks)), yesNo(cfg.Scanning.OnlyConfiguredNetworks), onlyConfigured != nil},
 		{"max_devices", strconv.Itoa(store.MaxDevicesOrDefault(cfg.Storage.MaxDevices)), strconv.Itoa(cfg.Storage.MaxDevices), maxDevices != nil},
 		{"retention_days", strconv.Itoa(store.RetentionDaysOrDefault(cfg.Storage.RetentionDays)), strconv.Itoa(cfg.Storage.RetentionDays), retention != nil},
+		{"log_retention_days", strconv.Itoa(store.LogRetentionDaysOrDefault(cfg.Storage.LogRetentionDays)), strconv.Itoa(cfg.Storage.LogRetentionDays), logRetention != nil},
+		{"mac_format", store.MACFormatOrDefault(cfg.UI.MACFormat), cfg.UI.MACFormat, macFormat != nil},
 	}
 	return rows
 }
@@ -210,6 +223,19 @@ func setSetting(store *storage.Storage, key, value string) error {
 			_, maxDevices := store.GetLimitOverrides()
 			err = saveSetting(store.SetLimitOverrides(&n, maxDevices))
 		}
+	case "log_retention_days":
+		var n int
+		if n, err = parseClamped(key, value, 0, settingsMaxRetention); err == nil {
+			err = saveSetting(store.SetLogRetentionOverride(&n))
+			if err == nil {
+				err = saveSetting(store.SetLogRetention(n))
+			}
+		}
+	case "mac_format":
+		var format string
+		if format, err = parseMACFormat(value); err == nil {
+			err = saveSetting(store.SetMACFormatOverride(&format))
+		}
 	case "networks", "exclude_networks":
 		if value == "" {
 			return resetSetting(store, key)
@@ -232,7 +258,7 @@ func setSetting(store *storage.Storage, key, value string) error {
 	}
 	for _, r := range settingRows(store) {
 		if r.Key == key {
-			if r.Value != value && (key == "scan_interval" || key == "max_devices" || key == "retention_days") {
+			if r.Value != value && (key == "scan_interval" || key == "max_devices" || key == "retention_days" || key == "log_retention_days") {
 				fmt.Printf("Set %s to %s (adjusted from %s)\n", key, r.Value, value)
 			} else {
 				fmt.Printf("Set %s to %s\n", key, r.Value)
@@ -271,6 +297,10 @@ func resetSetting(store *storage.Storage, key string) error {
 			retention = nil
 		}
 		err = store.SetLimitOverrides(retention, maxDevices)
+	case "log_retention_days":
+		err = store.SetLogRetentionOverride(nil)
+	case "mac_format":
+		err = store.SetMACFormatOverride(nil)
 	default:
 		return unknownSetting(key)
 	}
@@ -320,6 +350,17 @@ func parseClamped(key, value string, min, max int) (int, error) {
 		n = max
 	}
 	return n, nil
+}
+
+// parseMACFormat accepts the two display formats by name.
+func parseMACFormat(value string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case types.MACFormatColon:
+		return types.MACFormatColon, nil
+	case types.MACFormatHyphen:
+		return types.MACFormatHyphen, nil
+	}
+	return "", fmt.Errorf("mac_format takes colon or hyphen, not %q", value)
 }
 
 // parseCIDRList splits a comma separated list and checks each entry the way

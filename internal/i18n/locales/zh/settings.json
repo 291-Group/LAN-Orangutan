@@ -110,5 +110,9 @@
   "about.title": "关于",
   "about.text": "LAN Orangutan 是一款网络发现与监控工具，帮助您掌握本地网络中的设备。",
   "scan.title": "正在扫描网络...",
-  "api.accessOff": "此实例已关闭 API 令牌（config.ini 中的 {setting}），脚本无法凭令牌登录。重新打开并重启后即可使用 API。"
+  "api.accessOff": "此实例已关闭 API 令牌（config.ini 中的 {setting}），脚本无法凭令牌登录。重新打开并重启后即可使用 API。",
+  "storage.logRetention": "日志保留天数",
+  "storage.logRetentionHelp": "超过此天数的上线/离线日志会被删除。0 表示永久保留。默认：{default}。",
+  "appearance.macFormat": "MAC 显示格式",
+  "appearance.macFormatHelp": "设备表中 MAC 地址的显示方式。"
 }

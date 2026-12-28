@@ -72,6 +72,7 @@ func runConfig(cmd *cobra.Command, args []string) error {
 	fmt.Println("[storage]")
 	fmt.Printf("  max_devices = %d%s\n", effInt(store, cfg.Storage.MaxDevices, storeMaxDevices), markInt(store, cfg.Storage.MaxDevices, storeMaxDevices))
 	fmt.Printf("  retention_days = %d%s\n", effInt(store, cfg.Storage.RetentionDays, storeRetention), markInt(store, cfg.Storage.RetentionDays, storeRetention))
+	fmt.Printf("  log_retention_days = %d%s\n", effInt(store, cfg.Storage.LogRetentionDays, storeLogRetention), markInt(store, cfg.Storage.LogRetentionDays, storeLogRetention))
 	fmt.Printf("  data_dir = %s\n", cfg.Storage.DataDir)
 	fmt.Println()
 
@@ -82,6 +83,7 @@ func runConfig(cmd *cobra.Command, args []string) error {
 
 	fmt.Println("[ui]")
 	fmt.Printf("  theme = %s\n", cfg.UI.Theme)
+	fmt.Printf("  mac_format = %s%s\n", effString(store, cfg.UI.MACFormat, storeMACFormat), markString(store, cfg.UI.MACFormat, storeMACFormat))
 
 	return nil
 }
@@ -111,6 +113,8 @@ func storeOnlyConfigured(s *storage.Storage, d bool) bool   { return s.OnlyConfi
 func storeInterval(s *storage.Storage, d int) int           { return s.ScanIntervalOrDefault(d) }
 func storeMaxDevices(s *storage.Storage, d int) int         { return s.MaxDevicesOrDefault(d) }
 func storeRetention(s *storage.Storage, d int) int          { return s.RetentionDaysOrDefault(d) }
+func storeLogRetention(s *storage.Storage, d int) int       { return s.LogRetentionDaysOrDefault(d) }
+func storeMACFormat(s *storage.Storage, d string) string    { return s.MACFormatOrDefault(d) }
 func storeNetworks(s *storage.Storage, d []string) []string { return s.NetworksOrDefault(d) }
 func storeExclude(s *storage.Storage, d []string) []string  { return s.ExcludeNetworksOrDefault(d) }
 
@@ -155,6 +159,20 @@ func markInt(s *storage.Storage, def int, f func(*storage.Storage, int) int) str
 
 func markList(s *storage.Storage, def []string, f func(*storage.Storage, []string) []string) string {
 	if s != nil && strings.Join(f(s, def), ",") != strings.Join(def, ",") {
+		return overridden
+	}
+	return ""
+}
+
+func effString(s *storage.Storage, def string, f func(*storage.Storage, string) string) string {
+	if s == nil {
+		return def
+	}
+	return f(s, def)
+}
+
+func markString(s *storage.Storage, def string, f func(*storage.Storage, string) string) string {
+	if s != nil && f(s, def) != def {
 		return overridden
 	}
 	return ""

@@ -130,5 +130,11 @@
   "backToTop": "Do góry",
   "edit.vendor": "Producent",
   "row.customVendorTip": "Twoja nazwa producenta. Wykryty: {vendor}",
-  "networks.rename": "Zmień nazwę sieci"
+  "networks.rename": "Zmień nazwę sieci",
+  "row.logs": "Dzienniki",
+  "logs.title": "Dziennik urządzenia",
+  "logs.time": "Czas",
+  "logs.event": "Zdarzenie",
+  "logs.prev": "Poprzednia",
+  "logs.next": "Następna"
 }

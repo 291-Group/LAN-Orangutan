@@ -198,5 +198,10 @@
   "app.error.networkName.tooLong": "لا يمكن أن يتجاوز اسم الشبكة {max} حرفًا",
   "app.error.networkName.tooMany": "يمكن تسمية {max} شبكة على الأكثر",
   "app.table.resizeColumn": "تغيير عرض العمود",
-  "app.table.resizeColumnTip": "اسحب لتغيير العرض. انقر نقرًا مزدوجًا لإعادة كل الأعمدة إلى الوضع الافتراضي."
+  "app.table.resizeColumnTip": "اسحب لتغيير العرض. انقر نقرًا مزدوجًا لإعادة كل الأعمدة إلى الوضع الافتراضي.",
+  "app.logs.empty": "لا توجد سجلات لهذا الجهاز بعد",
+  "app.logs.online": "متصل",
+  "app.logs.offline": "غير متصل",
+  "app.logs.page": "الصفحة {page} من {pages}",
+  "app.error.macFormat.invalid": "تنسيق MAC غير معروف (اختر النقطتين أو الشرطة)"
 }

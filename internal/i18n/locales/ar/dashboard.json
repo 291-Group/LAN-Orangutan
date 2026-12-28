@@ -172,5 +172,11 @@
   "backToTop": "العودة إلى الأعلى",
   "edit.vendor": "الشركة المصنّعة",
   "row.customVendorTip": "اسمك للشركة المصنّعة. المكتشفة: ⁦{vendor}⁩",
-  "networks.rename": "إعادة تسمية الشبكة"
+  "networks.rename": "إعادة تسمية الشبكة",
+  "row.logs": "السجلات",
+  "logs.title": "سجلات الجهاز",
+  "logs.time": "الوقت",
+  "logs.event": "الحدث",
+  "logs.prev": "السابق",
+  "logs.next": "التالي"
 }

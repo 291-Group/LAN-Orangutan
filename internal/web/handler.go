@@ -123,6 +123,9 @@ type PageData struct {
 	// the dashboard shows a "live" cue so the last-scan time does not read as
 	// stale data when it is actually being kept current.
 	ContinuousScan bool
+
+	// MACFormat is the chosen MAC display format ("colon" or "hyphen").
+	MACFormat string
 }
 
 // DeviceView is a device with computed display properties
@@ -201,6 +204,10 @@ func NewHandler(store *storage.Storage, cfg *config.Config, authn *auth.Authenti
 				return s
 			}
 			return deviceType
+		},
+		// mac renders a stored MAC in the visitor's chosen display format.
+		"mac": func(mac, format string) string {
+			return types.FormatMAC(mac, format)
 		},
 	}
 
@@ -590,6 +597,7 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 		Private:        private,
 		Version:        h.version,
 		ContinuousScan: h.store.ContinuousScanEnabled(h.cfg.Scanning.ContinuousScan),
+		MACFormat:      h.store.MACFormatOrDefault(h.cfg.UI.MACFormat),
 	}
 	withLang(r, &data)
 

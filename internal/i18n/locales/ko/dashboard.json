@@ -102,5 +102,11 @@
   "backToTop": "맨 위로",
   "edit.vendor": "제조사",
   "row.customVendorTip": "직접 지정한 제조사입니다. 감지 결과: {vendor}",
-  "networks.rename": "네트워크 이름 바꾸기"
+  "networks.rename": "네트워크 이름 바꾸기",
+  "row.logs": "로그",
+  "logs.title": "기기 로그",
+  "logs.time": "시간",
+  "logs.event": "이벤트",
+  "logs.prev": "이전",
+  "logs.next": "다음"
 }

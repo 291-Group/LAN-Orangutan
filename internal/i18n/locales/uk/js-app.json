@@ -165,5 +165,10 @@
   "app.error.networkName.tooLong": "назва мережі не може бути довшою за {max} символів",
   "app.error.networkName.tooMany": "можна назвати не більше {max} мереж",
   "app.table.resizeColumn": "Змінити ширину стовпця",
-  "app.table.resizeColumnTip": "Перетягніть, щоб змінити ширину. Двічі клацніть, щоб скинути всі стовпці."
+  "app.table.resizeColumnTip": "Перетягніть, щоб змінити ширину. Двічі клацніть, щоб скинути всі стовпці.",
+  "app.logs.empty": "Для цього пристрою ще немає записів",
+  "app.logs.online": "У мережі",
+  "app.logs.offline": "Не в мережі",
+  "app.logs.page": "Сторінка {page} з {pages}",
+  "app.error.macFormat.invalid": "Невідомий формат MAC (виберіть двокрапку або дефіс)"
 }

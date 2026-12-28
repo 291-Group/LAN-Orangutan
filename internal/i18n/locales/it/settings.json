@@ -110,5 +110,9 @@
   "about.title": "Informazioni",
   "about.text": "LAN Orangutan è uno strumento di rilevamento e monitoraggio della rete che ti aiuta a tenere traccia dei dispositivi della tua rete locale.",
   "scan.title": "Scansione della rete...",
-  "api.accessOff": "I token API sono disattivati in questa istanza ({setting} in config.ini), quindi gli script non possono accedere con un token. Riattivali e riavvia per usare l'API."
+  "api.accessOff": "I token API sono disattivati in questa istanza ({setting} in config.ini), quindi gli script non possono accedere con un token. Riattivali e riavvia per usare l'API.",
+  "storage.logRetention": "Giorni di conservazione dei registri",
+  "storage.logRetentionHelp": "Le voci di connessione e disconnessione più vecchie di questo numero di giorni vengono eliminate. 0 le conserva per sempre. Predefinito: {default}.",
+  "appearance.macFormat": "Formato dell'indirizzo MAC",
+  "appearance.macFormatHelp": "Come vengono mostrati gli indirizzi MAC nella tabella dei dispositivi."
 }

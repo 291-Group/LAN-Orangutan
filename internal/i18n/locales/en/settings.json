@@ -110,5 +110,9 @@
   "about.title": "About",
   "about.text": "LAN Orangutan is a network discovery and monitoring tool that helps you keep track of devices on your local network.",
   "scan.title": "Scanning network...",
-  "api.accessOff": "API tokens are turned off on this instance ({setting} in config.ini), so scripts cannot sign in with one. Turn it back on and restart to use the API."
+  "api.accessOff": "API tokens are turned off on this instance ({setting} in config.ini), so scripts cannot sign in with one. Turn it back on and restart to use the API.",
+  "storage.logRetention": "Days to keep device logs",
+  "storage.logRetentionHelp": "Online and offline log entries older than this many days are deleted. 0 keeps them forever. Default: {default}.",
+  "appearance.macFormat": "MAC address format",
+  "appearance.macFormatHelp": "How MAC addresses are shown in the device table."
 }

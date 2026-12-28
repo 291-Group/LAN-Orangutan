@@ -22,9 +22,12 @@ import (
 type Storage struct {
 	devicesFile string
 	stateFile   string
+	logsFile    string
 	mu          sync.RWMutex
 	devices     map[string]*types.Device
 	state       *types.ScanState
+	// logs holds the recorded device online/offline transitions, oldest first.
+	logs []types.DeviceLog
 
 	// retentionDays and maxDevices bound the stored device list, set from config
 	// via SetLimits. Zero means the corresponding limit is off. See
@@ -32,6 +35,9 @@ type Storage struct {
 	// never dropped).
 	retentionDays int
 	maxDevices    int
+	// logRetentionDays bounds how long device logs are kept, in days. Zero
+	// keeps them forever (up to the internal entry cap). See SetLogRetention.
+	logRetentionDays int
 
 	// devicesStamp identifies the copy of the devices file this process last
 	// read or wrote. The server and a CLI command (scan, device set) can share
@@ -43,6 +49,8 @@ type Storage struct {
 	// stateStamp does the same for the state file (groups, settings changed in
 	// the UI or the CLI, scan history).
 	stateStamp fileStamp
+	// logsStamp does the same for the device logs file.
+	logsStamp fileStamp
 }
 
 // fileStamp is the modification time and size of a file, enough to tell that
@@ -67,6 +75,7 @@ func statStamp(path string) (fileStamp, bool) {
 func (s *Storage) syncLocked() {
 	s.refreshDevicesLocked()
 	s.refreshStateLocked()
+	s.refreshLogsLocked()
 }
 
 // staleLocked reports whether another process has replaced either file since
@@ -76,6 +85,9 @@ func (s *Storage) staleLocked() bool {
 		return true
 	}
 	if st, ok := statStamp(s.stateFile); ok && st != s.stateStamp {
+		return true
+	}
+	if st, ok := statStamp(s.logsFile); ok && st != s.logsStamp {
 		return true
 	}
 	return false
@@ -155,6 +167,7 @@ func New(devicesFile, stateFile string) (*Storage, error) {
 	s := &Storage{
 		devicesFile: devicesFile,
 		stateFile:   stateFile,
+		logsFile:    filepath.Join(filepath.Dir(stateFile), "device_logs.json"),
 		devices:     make(map[string]*types.Device),
 		state: &types.ScanState{
 			LastScan:     make(map[string]time.Time),
@@ -175,6 +188,9 @@ func New(devicesFile, stateFile string) (*Storage, error) {
 	}
 	if err := s.loadState(); err != nil && !os.IsNotExist(err) {
 		return nil, fmt.Errorf("could not read the scan history at %s: %w", stateFile, err)
+	}
+	if err := s.loadLogs(); err != nil && !os.IsNotExist(err) {
+		return nil, fmt.Errorf("could not read the device logs at %s: %w", s.logsFile, err)
 	}
 
 	// One-time cleanup: drop phantom devices created from noisy IPv6 neighbour

@@ -358,6 +358,17 @@ orangutan export out.csv</code></pre>
                     </div>
                 </div>
                 <div class="form-group" style="margin-top: 1rem;">
+                    <label for="set-macformat">{{t $.Lang "settings.appearance.macFormat"}}</label>
+                    <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                        <select id="set-macformat" class="select" style="width: auto;" onchange="saveMACFormat()">
+                            <option value="colon">D8:5E:D3:43:15:9C</option>
+                            <option value="hyphen">74e9-bf9e-fec0</option>
+                        </select>
+                        <span id="macformat-status" class="form-help" style="margin: 0;"></span>
+                    </div>
+                    <p class="form-help">{{t $.Lang "settings.appearance.macFormatHelp"}}</p>
+                </div>
+                <div class="form-group" style="margin-top: 1rem;">
                     <label>{{t $.Lang "settings.appearance.accent"}}</label>
                     <div class="accent-swatches">
                         <button type="button" class="accent-swatch" data-accent="orange" style="background:#e0842c" onclick="setAccent('orange')" title="{{t $.Lang "settings.appearance.orange"}}" aria-label="{{t $.Lang "settings.appearance.orangeLabel"}}"></button>
@@ -383,6 +394,11 @@ orangutan export out.csv</code></pre>
                     <label for="set-maxdevices">{{t $.Lang "settings.storage.maxDevices"}}</label>
                     <input type="number" id="set-maxdevices" class="input" min="0" max="1000000" style="width: 160px;">
                     <p class="form-help">{{th $.Lang "settings.storage.maxDevicesHelp" "default" (raw `<span id="def-maxdevices">1000</span>`)}}</p>
+                </div>
+                <div class="form-group">
+                    <label for="set-logretention">{{t $.Lang "settings.storage.logRetention"}}</label>
+                    <input type="number" id="set-logretention" class="input" min="0" max="36500" style="width: 160px;">
+                    <p class="form-help">{{th $.Lang "settings.storage.logRetentionHelp" "default" (raw `<span id="def-logretention">90</span>`)}}</p>
                 </div>
                 <div class="form-group" style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0;">
                     <button class="btn btn-primary" onclick="saveStorageSettings()">{{t $.Lang "common.save"}}</button>
@@ -544,8 +560,12 @@ orangutan export out.csv</code></pre>
                 const d = res.data;
                 document.getElementById('set-retention').value = d.retention_days.value;
                 document.getElementById('set-maxdevices').value = d.max_devices.value;
+                document.getElementById('set-logretention').value = d.log_retention_days.value;
                 document.getElementById('def-retention').textContent = d.retention_days.default;
                 document.getElementById('def-maxdevices').textContent = d.max_devices.default;
+                document.getElementById('def-logretention').textContent = d.log_retention_days.default;
+                const mf = document.getElementById('set-macformat');
+                if (mf) mf.value = d.mac_format.value;
             } catch (e) { /* leave the fields blank if the API is unreachable */ }
         }
 
@@ -553,14 +573,33 @@ orangutan export out.csv</code></pre>
             // A blank field clears that override (falls back to the default).
             const r = document.getElementById('set-retention').value.trim();
             const m = document.getElementById('set-maxdevices').value.trim();
+            const l = document.getElementById('set-logretention').value.trim();
             postStorageSettings({
                 retention_days: r === '' ? null : parseInt(r, 10),
-                max_devices: m === '' ? null : parseInt(m, 10)
+                max_devices: m === '' ? null : parseInt(m, 10),
+                log_retention_days: l === '' ? null : parseInt(l, 10)
             });
         }
 
         function resetStorageSettings() {
-            postStorageSettings({ retention_days: null, max_devices: null });
+            postStorageSettings({ retention_days: null, max_devices: null, log_retention_days: null });
+        }
+
+        async function saveMACFormat() {
+            const status = document.getElementById('macformat-status');
+            const sel = document.getElementById('set-macformat');
+            if (!sel) return;
+            try {
+                const res = await postJSON('/api/settings', { mac_format: sel.value });
+                if (res.success) {
+                    sel.value = res.data.mac_format.value;
+                    flashStatus(status, t('settings.saved'), true);
+                } else {
+                    flashStatus(status, failText(res, t('settings.couldNotSave')), false);
+                }
+            } catch (e) {
+                flashStatus(status, t('settings.couldNotSave'), false);
+            }
         }
 
         async function postStorageSettings(body) {
@@ -573,11 +612,14 @@ orangutan export out.csv</code></pre>
                     // and say so when it differs from what was typed.
                     const r = res.data.retention_days.value;
                     const m = res.data.max_devices.value;
+                    const l = res.data.log_retention_days.value;
                     document.getElementById('set-retention').value = r;
                     document.getElementById('set-maxdevices').value = m;
+                    document.getElementById('set-logretention').value = l;
                     const adjusted = [];
                     if (body.retention_days != null && body.retention_days !== r) adjusted.push(r);
                     if (body.max_devices != null && body.max_devices !== m) adjusted.push(m);
+                    if (body.log_retention_days != null && body.log_retention_days !== l) adjusted.push(l);
                     flashStatus(status, savedText(adjusted), true);
                 } else {
                     flashStatus(status, failText(res, t('settings.couldNotSave')), false);

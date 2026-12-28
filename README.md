@@ -428,6 +428,7 @@ login, so a token is no use for sharing a dashboard link.
 |---|---|
 | `GET /api/devices` | Every device: address, MAC, hostname (and your own name for it, if set), vendor, type, group, location, label, first and last seen, whether it is `online`, and whether its MAC is a private one that may change (`private_mac`) |
 | `GET /api/device?ip=<ip>` | One device |
+| `GET /api/device/logs?ip=<ip>&page=<n>&page_size=<n>` | That device's online/offline log, newest first, paginated (default 20 per page, at most 100). Returns `logs`, `total`, `page`, `page_size` and `pages` |
 | `GET /api/stats` | Totals: how many devices, how many online, counts per group |
 | `GET /api/networks` | The networks that would be scanned, with your own `name` for each one you named |
 | `GET /api/status` | That the server is running, the current time, and the port, bind address and `enable_api` setting it was started with |
@@ -437,7 +438,7 @@ login, so a token is no use for sharing a dashboard link.
 | `GET /api/report` | The whole network as a self-contained HTML file |
 | `GET /api/backup` | Everything, as one JSON file (with the API token, webhook URLs are left out, since they can hold secrets) |
 | `GET /api/scan/progress` | Progress of a scan that is running |
-| `GET /api/settings` | Current effective settings |
+| `GET /api/settings` | Current effective settings, including `retention_days`, `max_devices`, `log_retention_days` and `mac_format` (`colon` or `hyphen`). `POST /api/settings` saves overrides and applies them immediately; JSON `null` clears an override |
 | `GET /api/webhooks` | Notification webhooks, with URLs masked to their host, and the last delivery result of each |
 
 ### Writing

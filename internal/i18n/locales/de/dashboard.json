@@ -116,5 +116,11 @@
   "backToTop": "Nach oben",
   "edit.vendor": "Hersteller",
   "row.customVendorTip": "Ihr Name für den Hersteller. Erkannt: {vendor}",
-  "networks.rename": "Netzwerk umbenennen"
+  "networks.rename": "Netzwerk umbenennen",
+  "row.logs": "Protokolle",
+  "logs.title": "Geräteprotokoll",
+  "logs.time": "Zeit",
+  "logs.event": "Ereignis",
+  "logs.prev": "Zurück",
+  "logs.next": "Weiter"
 }

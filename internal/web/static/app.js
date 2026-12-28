@@ -556,6 +556,100 @@ function closeModal() {
     document.body.style.paddingInlineEnd = '';
 }
 
+// --- Device logs -------------------------------------------------------------
+
+const DEVICE_LOGS_PAGE_SIZE = 20;
+let deviceLogsState = { ip: '', page: 1, pages: 1, loading: false };
+
+function openDeviceLogs(ip) {
+    const modal = document.getElementById('logs-modal');
+    if (!modal) return;
+    deviceLogsState = { ip: ip, page: 1, pages: 1, loading: false };
+    const label = document.getElementById('logs-ip');
+    if (label) label.textContent = ip;
+    openModal(modal);
+    loadDeviceLogs(1);
+}
+
+function formatLogTime(value) {
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return value || '';
+    return d.toLocaleString();
+}
+
+async function loadDeviceLogs(page) {
+    const tbody = document.getElementById('logs-tbody');
+    if (!tbody) return;
+    deviceLogsState.loading = true;
+    tbody.textContent = '';
+    try {
+        const res = await api('device/logs', {
+            ip: deviceLogsState.ip,
+            page: page,
+            page_size: DEVICE_LOGS_PAGE_SIZE
+        });
+        const d = (res && res.data) || {};
+        const logs = Array.isArray(d.logs) ? d.logs : [];
+        const total = d.total || 0;
+        const pages = Math.max(1, d.pages || 1);
+        deviceLogsState.page = d.page || page;
+        deviceLogsState.pages = pages;
+
+        if (logs.length === 0) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 2;
+            td.className = 'logs-empty';
+            td.textContent = t('app.logs.empty');
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+        } else {
+            logs.forEach(entry => {
+                const tr = document.createElement('tr');
+                const time = document.createElement('td');
+                time.className = 'logs-time';
+                time.textContent = formatLogTime(entry.time);
+                const ev = document.createElement('td');
+                const badge = document.createElement('span');
+                const online = entry.event === 'online';
+                badge.className = 'log-event ' + (online ? 'online' : 'offline');
+                badge.textContent = online ? t('app.logs.online') : t('app.logs.offline');
+                ev.appendChild(badge);
+                tr.appendChild(time);
+                tr.appendChild(ev);
+                tbody.appendChild(tr);
+            });
+        }
+
+        const pager = document.getElementById('logs-pager');
+        if (pager) pager.style.display = total > 0 ? '' : 'none';
+        const pageEl = document.getElementById('logs-page');
+        if (pageEl) pageEl.textContent = t('app.logs.page', { page: deviceLogsState.page, pages: pages });
+        const prev = document.getElementById('logs-prev');
+        const next = document.getElementById('logs-next');
+        if (prev) prev.disabled = deviceLogsState.page <= 1;
+        if (next) next.disabled = deviceLogsState.page >= pages;
+    } catch (e) {
+        tbody.textContent = '';
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 2;
+        td.className = 'logs-empty logs-error';
+        td.textContent = errorText(e);
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+    } finally {
+        deviceLogsState.loading = false;
+    }
+}
+
+function deviceLogsPage(delta) {
+    if (deviceLogsState.loading) return;
+    const next = deviceLogsState.page + delta;
+    if (next < 1 || next > deviceLogsState.pages) return;
+    loadDeviceLogs(next);
+}
+
 // --- Snapshots ---------------------------------------------------------------
 
 function openSnapshots() {
@@ -813,21 +907,12 @@ async function updateDeviceGroup(select) {
 // http on the LAN (http://<pi-ip>:291) it is not available, so we fall back to
 // the legacy execCommand path. That is how most people reach a self-hosted
 // instance, so the fallback is the common case, not an edge one.
+//
+// A click always copies straight away and shows "Copied", rather than selecting
+// the text and telling the user to press a shortcut themselves.
 function copyToClipboard(text, event) {
     const ok = () => showCopied(event);
     const fail = () => showToast(t('app.copy.failed'), 'error');
-    // Chromium over plain http cannot be written to at all (see
-    // clipboardWriteBlocked). The one copy the browser still honours there is
-    // the user's own keyboard shortcut, so select the value for them and say so,
-    // instead of claiming a copy that did not happen.
-    if (clipboardWriteBlocked()) {
-        if (selectValueText(event, text)) {
-            showCopied(event, t('app.copy.pressShortcut', { shortcut: copyShortcutName() }));
-        } else {
-            fail();
-        }
-        return;
-    }
     // Non-secure fallbacks, in order: the copy-event route first (nothing to
     // tear down, so nothing to race), the hidden-field route last.
     const fallback = () => copyViaEvent(text) || legacyCopy(text);
@@ -842,12 +927,11 @@ function copyToClipboard(text, event) {
     }
 }
 
-// The floating "Copied!" note at the tap/cursor point. A different message
-// can be given for the case where the user has to finish the copy themselves.
-function showCopied(event, message) {
+// The floating "Copied" note at the tap/cursor point.
+function showCopied(event) {
     const feedback = document.createElement('div');
     feedback.className = 'copy-feedback';
-    feedback.textContent = message || t('app.copy.copied');
+    feedback.textContent = t('app.copy.copied');
     document.body.appendChild(feedback);
     // .copy-feedback is position: fixed, so it is placed in viewport
     // coordinates (clientX/clientY). pageX/pageY include the scroll offset,
@@ -868,59 +952,7 @@ function showCopied(event, message) {
     const top = Math.max(pad, y - 30);
     feedback.style.left = left + 'px';
     feedback.style.top = top + 'px';
-    // "Copied!" is a flash; an instruction needs long enough to be read and
-    // acted on.
-    setTimeout(() => feedback.remove(), message ? 2500 : 800);
-}
-
-// Chromium (Chrome, Edge, Brave) no longer writes the clipboard from a page
-// served over plain http, whichever route is used: execCommand reports success,
-// the copy event fires, and nothing lands. Reproduced on Chromium 153 against
-// this dashboard (GitHub #43: Brave and Edge fail, Firefox copies, all on the
-// same http://<ip> instance). There is no page-side way around it and no way to
-// detect it after the fact, since every call reports success, so it has to be
-// decided up front from the two facts that define it: not a secure context, and
-// a Chromium browser. window.chrome is present in Chrome, Edge and Brave on every
-// page and absent in Firefox and Safari. (navigator.userAgentData would be the
-// tidier signal, but it is itself secure-context-only, so it is undefined on
-// precisely the pages this check exists for.) The user-agent test is a backstop
-// for a Chromium build that hides window.chrome.
-function clipboardWriteBlocked() {
-    if (window.isSecureContext) return false;
-    return !!window.chrome || /\b(Chrome|Chromium|Edg|Brave)\//.test(navigator.userAgent);
-}
-
-// Select the copied value's own text in the clicked cell, so a keyboard copy
-// takes exactly that value and nothing else in the cell (an icon, the IPv6
-// line under an IPv4 address). Returns whether a selection was made.
-function selectValueText(event, text) {
-    const cell = event && event.target && event.target.closest ? event.target.closest('[data-copy]') : null;
-    if (!cell || !window.getSelection) return false;
-    let node = null;
-    for (const child of cell.childNodes) {
-        if (child.nodeType === Node.TEXT_NODE && child.textContent.trim() === text) {
-            node = child;
-            break;
-        }
-    }
-    const range = document.createRange();
-    if (node) {
-        const start = node.textContent.indexOf(text);
-        range.setStart(node, start);
-        range.setEnd(node, start + text.length);
-    } else {
-        range.selectNodeContents(cell);
-    }
-    const selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-    return true;
-}
-
-// The copy shortcut as the user knows it on their platform.
-function copyShortcutName() {
-    const p = navigator.platform || ((navigator.userAgentData && navigator.userAgentData.platform) || '');
-    return /mac|iphone|ipad/i.test(p) ? '\u2318C' : 'Ctrl+C';
+    setTimeout(() => feedback.remove(), 800);
 }
 
 // Clipboard copy for non-secure contexts (plain-http LAN access, the common
@@ -2027,6 +2059,9 @@ async function disconnectTailscale() {
     const table = document.getElementById('devices-table');
     if (!table) return;
     table.addEventListener('click', function (e) {
+        // Buttons and inputs inside a cell (the logs button in the IP cell) act
+        // on their own; clicking them must not also copy the cell's value.
+        if (e.target.closest('button, a, input, select, textarea')) return;
         const cell = e.target.closest('[data-copy]');
         if (!cell || !table.contains(cell)) return;
         const value = cell.getAttribute('data-copy');

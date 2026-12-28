@@ -154,5 +154,10 @@
   "app.error.networkName.tooLong": "O nome da rede não pode ter mais de {max} caracteres",
   "app.error.networkName.tooMany": "Pode dar nome a no máximo {max} redes",
   "app.table.resizeColumn": "Redimensionar coluna",
-  "app.table.resizeColumnTip": "Arraste para redimensionar. Faça duplo clique para repor todas as colunas."
+  "app.table.resizeColumnTip": "Arraste para redimensionar. Faça duplo clique para repor todas as colunas.",
+  "app.logs.empty": "Ainda não há registros para este dispositivo",
+  "app.logs.online": "Online",
+  "app.logs.offline": "Offline",
+  "app.logs.page": "Página {page} de {pages}",
+  "app.error.macFormat.invalid": "Formato MAC desconhecido (escolha colon ou hyphen)"
 }

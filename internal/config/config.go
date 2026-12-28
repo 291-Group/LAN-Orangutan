@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/291-Group/LAN-Orangutan/internal/network"
+	"github.com/291-Group/LAN-Orangutan/internal/types"
 )
 
 // GetDefaultDataDir returns the appropriate default data directory for the current OS
@@ -165,7 +166,10 @@ type ScanningConfig struct {
 type StorageConfig struct {
 	MaxDevices    int
 	RetentionDays int
-	DataDir       string
+	// LogRetentionDays is how many days device online/offline logs are kept.
+	// Zero keeps them forever.
+	LogRetentionDays int
+	DataDir          string
 }
 
 // TailscaleConfig holds Tailscale integration settings
@@ -177,6 +181,9 @@ type TailscaleConfig struct {
 // UIConfig holds user interface settings
 type UIConfig struct {
 	Theme string
+	// MACFormat is how the dashboard shows MAC addresses: "colon"
+	// (D8:5E:D3:43:15:9C) or "hyphen" (74e9-bf9e-fec0).
+	MACFormat string
 }
 
 // Sensible fallbacks for the scan timings, also used by Normalize to repair an
@@ -209,16 +216,18 @@ func Default() *Config {
 			NmapMaxRetries:         -1,
 		},
 		Storage: StorageConfig{
-			MaxDevices:    1000,
-			RetentionDays: 90,
-			DataDir:       GetDefaultDataDir(),
+			MaxDevices:       1000,
+			RetentionDays:    90,
+			LogRetentionDays: 90,
+			DataDir:          GetDefaultDataDir(),
 		},
 		Tailscale: TailscaleConfig{
 			Enable:     true,
 			AutoDetect: true,
 		},
 		UI: UIConfig{
-			Theme: "auto",
+			Theme:     "auto",
+			MACFormat: types.MACFormatColon,
 		},
 	}
 }
@@ -339,6 +348,10 @@ func (c *Config) setValue(section, key, value string) {
 			if v, err := strconv.Atoi(value); err == nil {
 				c.Storage.RetentionDays = v
 			}
+		case "log_retention_days":
+			if v, err := strconv.Atoi(value); err == nil {
+				c.Storage.LogRetentionDays = v
+			}
 		case "data_dir":
 			c.Storage.DataDir = value
 		}
@@ -353,6 +366,8 @@ func (c *Config) setValue(section, key, value string) {
 		switch key {
 		case "theme":
 			c.UI.Theme = value
+		case "mac_format":
+			c.UI.MACFormat = strings.ToLower(value)
 		}
 	}
 }
@@ -427,6 +442,14 @@ func (c *Config) ApplyEnv() {
 	if v := os.Getenv("ORANGUTAN_CONTINUOUS_SCAN"); v != "" {
 		c.Scanning.ContinuousScan = parseBool(v)
 	}
+	if v := os.Getenv("ORANGUTAN_LOG_RETENTION_DAYS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			c.Storage.LogRetentionDays = n
+		}
+	}
+	if v := os.Getenv("ORANGUTAN_MAC_FORMAT"); v != "" {
+		c.UI.MACFormat = strings.ToLower(v)
+	}
 	if v := os.Getenv("ORANGUTAN_THEME"); v != "" {
 		c.UI.Theme = v
 	}
@@ -454,6 +477,12 @@ func (c *Config) Normalize() []string {
 			"scan_interval was %d; using %d so continuous scanning works when enabled",
 			c.Scanning.ScanInterval, defaultScanInterval))
 		c.Scanning.ScanInterval = defaultScanInterval
+	}
+
+	if !types.ValidMACFormat(c.UI.MACFormat) {
+		notes = append(notes, fmt.Sprintf(
+			"mac_format was %q; using %s", c.UI.MACFormat, types.MACFormatColon))
+		c.UI.MACFormat = types.MACFormatColon
 	}
 
 	return notes

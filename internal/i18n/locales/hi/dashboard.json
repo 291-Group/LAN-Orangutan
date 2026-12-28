@@ -116,5 +116,11 @@
   "backToTop": "ऊपर जाएँ",
   "edit.vendor": "निर्माता",
   "row.customVendorTip": "निर्माता के लिए आपका दिया नाम। पता चला: {vendor}",
-  "networks.rename": "नेटवर्क का नाम बदलें"
+  "networks.rename": "नेटवर्क का नाम बदलें",
+  "row.logs": "लॉग",
+  "logs.title": "डिवाइस लॉग",
+  "logs.time": "समय",
+  "logs.event": "घटना",
+  "logs.prev": "पिछला",
+  "logs.next": "अगला"
 }

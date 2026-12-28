@@ -62,7 +62,7 @@
   "app.confirm.deleteDevice": "删除设备 {ip}？",
   "app.copy.failed": "复制失败",
   "app.copy.pressShortcut": "按 {shortcut} 复制",
-  "app.copy.copied": "已复制！",
+  "app.copy.copied": "已复制",
   "app.export.done.other": "已导出 {count} 台设备",
   "app.export.done.one": "已导出 {count} 台设备",
   "app.continuous.changeFailed": "无法更改持续扫描：{error}",
@@ -154,5 +154,10 @@
   "app.error.networkName.tooLong": "网络名称不能超过 {max} 个字符",
   "app.error.networkName.tooMany": "最多只能为 {max} 个网络命名",
   "app.table.resizeColumn": "调整列宽",
-  "app.table.resizeColumnTip": "拖动以调整宽度。双击可恢复所有列的默认宽度。"
+  "app.table.resizeColumnTip": "拖动以调整宽度。双击可恢复所有列的默认宽度。",
+  "app.logs.empty": "该设备暂无日志",
+  "app.logs.online": "上线",
+  "app.logs.offline": "离线",
+  "app.logs.page": "第 {page} / {pages} 页",
+  "app.error.macFormat.invalid": "未知的 MAC 格式（可选冒号或短横线格式）"
 }

@@ -110,5 +110,9 @@
   "about.title": "Über",
   "about.text": "LAN Orangutan ist ein Werkzeug zur Netzwerkerkennung und -überwachung, mit dem Sie den Überblick über die Geräte in Ihrem lokalen Netzwerk behalten.",
   "scan.title": "Netzwerk wird gescannt...",
-  "api.accessOff": "API-Token sind auf dieser Instanz ausgeschaltet ({setting} in config.ini), Skripte können sich also nicht damit anmelden. Schalten Sie die Einstellung wieder ein und starten Sie neu, um die API zu nutzen."
+  "api.accessOff": "API-Token sind auf dieser Instanz ausgeschaltet ({setting} in config.ini), Skripte können sich also nicht damit anmelden. Schalten Sie die Einstellung wieder ein und starten Sie neu, um die API zu nutzen.",
+  "storage.logRetention": "Tage, die Geräteprotokolle aufbewahrt werden",
+  "storage.logRetentionHelp": "Online- und Offline-Einträge, die älter als diese Anzahl Tage sind, werden gelöscht. 0 bewahrt sie unbegrenzt auf. Standard: {default}.",
+  "appearance.macFormat": "MAC-Adressformat",
+  "appearance.macFormatHelp": "Wie MAC-Adressen in der Gerätetabelle angezeigt werden."
 }

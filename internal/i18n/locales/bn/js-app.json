@@ -154,5 +154,10 @@
   "app.error.networkName.tooLong": "নেটওয়ার্কের নাম {max} অক্ষরের বেশি হতে পারবে না",
   "app.error.networkName.tooMany": "সর্বোচ্চ {max}টি নেটওয়ার্কের নাম দেওয়া যায়",
   "app.table.resizeColumn": "কলামের প্রস্থ বদলান",
-  "app.table.resizeColumnTip": "প্রস্থ বদলাতে টেনে আনুন। সব কলাম আগের মতো করতে ডাবল-ক্লিক করুন।"
+  "app.table.resizeColumnTip": "প্রস্থ বদলাতে টেনে আনুন। সব কলাম আগের মতো করতে ডাবল-ক্লিক করুন।",
+  "app.logs.empty": "এই ডিভাইসের জন্য এখনও কোনো লগ নেই",
+  "app.logs.online": "অনলাইন",
+  "app.logs.offline": "অফলাইন",
+  "app.logs.page": "পৃষ্ঠা {page} / {pages}",
+  "app.error.macFormat.invalid": "অজানা MAC বিন্যাস (কোলন বা হাইফেন বেছে নিন)"
 }

@@ -165,5 +165,10 @@
   "app.error.networkName.tooLong": "שם הרשת לא יכול להיות ארוך מ‑{max} תווים",
   "app.error.networkName.tooMany": "אפשר לתת שם ל‑{max} רשתות לכל היותר",
   "app.table.resizeColumn": "שינוי רוחב העמודה",
-  "app.table.resizeColumnTip": "גררו כדי לשנות את הרוחב. לחצו פעמיים כדי לאפס את כל העמודות."
+  "app.table.resizeColumnTip": "גררו כדי לשנות את הרוחב. לחצו פעמיים כדי לאפס את כל העמודות.",
+  "app.logs.empty": "אין עדיין יומנים למכשיר זה",
+  "app.logs.online": "מחובר",
+  "app.logs.offline": "מנותק",
+  "app.logs.page": "עמוד {page} מתוך {pages}",
+  "app.error.macFormat.invalid": "תבנית MAC לא מוכרת (בחרו נקודתיים או מקף)"
 }

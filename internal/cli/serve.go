@@ -87,6 +87,9 @@ func runServe(cmd *cobra.Command, args []string) error {
 	); err != nil {
 		return fmt.Errorf("failed to apply storage limits: %w", err)
 	}
+	if err := store.SetLogRetention(store.LogRetentionDaysOrDefault(cfg.Storage.LogRetentionDays)); err != nil {
+		return fmt.Errorf("failed to apply log retention: %w", err)
+	}
 
 	password, ignoredPassword := authPassword(cfg)
 	cfg.Server.Password = password

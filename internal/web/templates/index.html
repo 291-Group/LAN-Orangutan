@@ -329,7 +329,7 @@ orangutan export out.csv</code></pre>
                                 <span class="status-indicator {{.StatusClass}}"></span>
                             </td>
                             <td class="ip-cell" data-label="{{t $.Lang "dashboard.table.ipAddress"}}" data-copy="{{.IP}}">
-                                {{.IP}}{{if .AddressHistory}}<span class="moved-indicator" data-tip="{{t $.Lang "dashboard.row.changedAddress"}}{{range .AddressHistory}}{{t $.Lang "dashboard.row.wasAddress" "ip" .IP}}{{end}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></span>{{end}}{{if .IPv6}}<span class="ipv6-addr" data-copy="{{.IPv6}}" data-tip="{{t $.Lang "dashboard.row.ipv6Tip" "ip" .IPv6}}">{{.IPv6}}</span>{{end}}
+                                {{.IP}}{{if .AddressHistory}}<span class="moved-indicator" data-tip="{{t $.Lang "dashboard.row.changedAddress"}}{{range .AddressHistory}}{{t $.Lang "dashboard.row.wasAddress" "ip" .IP}}{{end}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></span>{{end}}{{if .IPv6}}<span class="ipv6-addr" data-copy="{{.IPv6}}" data-tip="{{t $.Lang "dashboard.row.ipv6Tip" "ip" .IPv6}}">{{.IPv6}}</span>{{end}}<button type="button" class="btn btn-sm log-btn" onclick="event.stopPropagation();openDeviceLogs('{{.IP}}')" data-tip="{{t $.Lang "dashboard.row.logs"}}" aria-label="{{t $.Lang "dashboard.row.logs"}}">{{t $.Lang "dashboard.row.logs"}}</button>
                             </td>
                             <td class="hostname-cell" data-label="{{t $.Lang "dashboard.table.hostname"}}" data-copy="{{.DisplayHostname}}">{{if .DisplayHostname}}{{.DisplayHostname}}{{else}}<span style="color:var(--text-muted)">-</span>{{end}}{{if .CustomHostname}}<span class="custom-hostname-indicator" data-tip="{{t $.Lang "dashboard.row.customHostnameTip" "hostname" (or .Hostname (t $.Lang "dashboard.row.noHostname"))}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>{{end}}</td>
                             <td class="type-cell{{if not (or .Type .WebUI .Risks)}} cell-empty{{end}}" data-label="{{t $.Lang "dashboard.table.type"}}">
@@ -337,8 +337,8 @@ orangutan export out.csv</code></pre>
                                 {{if .WebUI}}<span class="web-indicator" data-tip="{{t $.Lang "dashboard.row.webUI"}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>{{end}}
                                 {{if .Risks}}<span class="risk-indicator" data-tip="{{$risks := ""}}{{range $i, $r := .Risks}}{{if $i}}{{$risks = printf "%s; %s" $risks (riskText $.Lang $r)}}{{else}}{{$risks = riskText $.Lang $r}}{{end}}{{end}}{{t $.Lang "dashboard.row.security" "risks" $risks}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>{{end}}
                             </td>
-                            <td class="mac-cell{{if not .MAC}} cell-empty{{end}}" data-label="{{t $.Lang "dashboard.table.macAddress"}}" data-copy="{{.MAC}}">
-                                {{if .MAC}}{{.MAC}}{{else}}<span style="color:var(--text-muted)">-</span>{{end}}
+                            <td class="mac-cell{{if not .MAC}} cell-empty{{end}}" data-label="{{t $.Lang "dashboard.table.macAddress"}}" data-copy="{{if .MAC}}{{mac .MAC $.MACFormat}}{{end}}">
+                                {{if .MAC}}{{mac .MAC $.MACFormat}}{{else}}<span style="color:var(--text-muted)">-</span>{{end}}
                             </td>
                             <td class="vendor-cell" data-label="{{t $.Lang "dashboard.table.vendor"}}" data-copy="{{.Vendor}}">{{if .HasPrivateMAC}}<span class="private-indicator" data-tip="{{t $.Lang "dashboard.row.privateMac"}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><path d="m3 3 18 18"/></svg></span>{{end}}{{if .Vendor}}{{.Vendor}}{{else if .HasPrivateMAC}}<span style="color:var(--text-muted)">{{t $.Lang "dashboard.row.privateVendor"}}</span>{{else}}<span style="color:var(--text-muted)">{{t $.Lang "dashboard.row.unknownVendor"}}</span>{{end}}{{if .CustomVendor}}<span class="custom-hostname-indicator" data-tip="{{t $.Lang "dashboard.row.customVendorTip" "vendor" (or .DetectedVendor (t $.Lang "dashboard.row.unknownVendor"))}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>{{end}}</td>
                             <td class="label-cell{{if not (or .Label .Notes)}} cell-empty{{end}}" data-label="{{t $.Lang "dashboard.table.label"}}">{{.Label}}{{if .Notes}}<span class="notes-indicator" data-tip="{{.Notes}}"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg></span>{{end}}</td>
@@ -482,6 +482,34 @@ orangutan export out.csv</code></pre>
                     <button class="btn" onclick="runCompare()">{{t $.Lang "dashboard.snapshots.compare"}}</button>
                 </div>
                 <div id="compare-result" style="margin-top:1rem;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="logs-modal" class="modal" style="display:none">
+        <div class="modal-content modal-wide">
+            <div class="modal-header">
+                <h3>{{t $.Lang "dashboard.logs.title"}} <span id="logs-ip" class="logs-ip"></span></h3>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <table class="logs-table">
+                    <thead>
+                        <tr>
+                            <th>{{t $.Lang "dashboard.logs.time"}}</th>
+                            <th>{{t $.Lang "dashboard.logs.event"}}</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logs-tbody"></tbody>
+                </table>
+                <div id="logs-pager" class="logs-pager" style="display:none">
+                    <button type="button" class="btn btn-sm" id="logs-prev" onclick="deviceLogsPage(-1)">{{t $.Lang "dashboard.logs.prev"}}</button>
+                    <span id="logs-page" class="form-help" style="margin:0;"></span>
+                    <button type="button" class="btn btn-sm" id="logs-next" onclick="deviceLogsPage(1)">{{t $.Lang "dashboard.logs.next"}}</button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" onclick="closeModal()">{{t $.Lang "common.close"}}</button>
             </div>
         </div>
     </div>

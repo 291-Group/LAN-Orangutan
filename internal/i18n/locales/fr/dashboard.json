@@ -116,5 +116,11 @@
   "backToTop": "Haut de page",
   "edit.vendor": "Fabricant",
   "row.customVendorTip": "Votre nom pour le fabricant. Détecté : {vendor}",
-  "networks.rename": "Renommer le réseau"
+  "networks.rename": "Renommer le réseau",
+  "row.logs": "Journaux",
+  "logs.title": "Journal de l'appareil",
+  "logs.time": "Heure",
+  "logs.event": "Événement",
+  "logs.prev": "Précédent",
+  "logs.next": "Suivant"
 }

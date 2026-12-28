@@ -116,5 +116,11 @@
   "backToTop": "Back to top",
   "edit.vendor": "Vendor",
   "row.customVendorTip": "Your name for the maker. Detected: {vendor}",
-  "networks.rename": "Rename network"
+  "networks.rename": "Rename network",
+  "row.logs": "Logs",
+  "logs.title": "Device logs",
+  "logs.time": "Time",
+  "logs.event": "Event",
+  "logs.prev": "Previous",
+  "logs.next": "Next"
 }

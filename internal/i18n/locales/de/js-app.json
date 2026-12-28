@@ -154,5 +154,10 @@
   "app.error.networkName.tooLong": "Der Netzwerkname darf höchstens {max} Zeichen lang sein",
   "app.error.networkName.tooMany": "Es können höchstens {max} Netzwerke benannt werden",
   "app.table.resizeColumn": "Spaltenbreite ändern",
-  "app.table.resizeColumnTip": "Ziehen, um die Breite zu ändern. Doppelklicken, um alle Spalten zurückzusetzen."
+  "app.table.resizeColumnTip": "Ziehen, um die Breite zu ändern. Doppelklicken, um alle Spalten zurückzusetzen.",
+  "app.logs.empty": "Noch keine Protokolle für dieses Gerät",
+  "app.logs.online": "Online",
+  "app.logs.offline": "Offline",
+  "app.logs.page": "Seite {page} von {pages}",
+  "app.error.macFormat.invalid": "Unbekanntes MAC-Format (colon oder hyphen wählen)"
 }

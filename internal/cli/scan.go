@@ -48,6 +48,9 @@ func runScan(cmd *cobra.Command, args []string) error {
 	); err != nil {
 		return fmt.Errorf("failed to apply storage limits: %w", err)
 	}
+	if err := store.SetLogRetention(store.LogRetentionDaysOrDefault(cfg.Storage.LogRetentionDays)); err != nil {
+		return fmt.Errorf("failed to apply log retention: %w", err)
+	}
 
 	// Tell the webhooks what this scan changed, once it is over. The process
 	// exits as soon as the scan returns, so unlike the server it waits for the

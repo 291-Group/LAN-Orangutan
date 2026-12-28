@@ -130,5 +130,11 @@
   "backToTop": "חזרה למעלה",
   "edit.vendor": "יצרן",
   "row.customVendorTip": "השם שלך ליצרן. יצרן שזוהה: ⁦{vendor}⁩",
-  "networks.rename": "שינוי שם הרשת"
+  "networks.rename": "שינוי שם הרשת",
+  "row.logs": "יומנים",
+  "logs.title": "יומן המכשיר",
+  "logs.time": "זמן",
+  "logs.event": "אירוע",
+  "logs.prev": "הקודם",
+  "logs.next": "הבא"
 }

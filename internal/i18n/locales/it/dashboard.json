@@ -116,5 +116,11 @@
   "backToTop": "Torna su",
   "edit.vendor": "Produttore",
   "row.customVendorTip": "Il nome che hai dato al produttore. Rilevato: {vendor}",
-  "networks.rename": "Rinomina rete"
+  "networks.rename": "Rinomina rete",
+  "row.logs": "Registri",
+  "logs.title": "Registro del dispositivo",
+  "logs.time": "Ora",
+  "logs.event": "Evento",
+  "logs.prev": "Precedente",
+  "logs.next": "Successivo"
 }

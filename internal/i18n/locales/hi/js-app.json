@@ -154,5 +154,10 @@
   "app.error.networkName.tooLong": "नेटवर्क का नाम {max} अक्षरों से लंबा नहीं हो सकता",
   "app.error.networkName.tooMany": "ज़्यादा से ज़्यादा {max} नेटवर्क को नाम दिया जा सकता है",
   "app.table.resizeColumn": "कॉलम की चौड़ाई बदलें",
-  "app.table.resizeColumnTip": "चौड़ाई बदलने के लिए खींचें। सभी कॉलम पहले जैसे करने के लिए डबल-क्लिक करें।"
+  "app.table.resizeColumnTip": "चौड़ाई बदलने के लिए खींचें। सभी कॉलम पहले जैसे करने के लिए डबल-क्लिक करें।",
+  "app.logs.empty": "इस डिवाइस के लिए अभी तक कोई लॉग नहीं",
+  "app.logs.online": "ऑनलाइन",
+  "app.logs.offline": "ऑफ़लाइन",
+  "app.logs.page": "पृष्ठ {page} / {pages}",
+  "app.error.macFormat.invalid": "अज्ञात MAC प्रारूप (कोलन या हाइफ़न चुनें)"
 }

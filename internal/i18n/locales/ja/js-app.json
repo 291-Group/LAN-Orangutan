@@ -154,5 +154,10 @@
   "app.error.networkName.tooLong": "ネットワーク名は {max} 文字以内にしてください",
   "app.error.networkName.tooMany": "名前を付けられるネットワークは {max} 個までです",
   "app.table.resizeColumn": "列の幅を変更",
-  "app.table.resizeColumnTip": "ドラッグで幅を変更。ダブルクリックですべての列を元に戻します。"
+  "app.table.resizeColumnTip": "ドラッグで幅を変更。ダブルクリックですべての列を元に戻します。",
+  "app.logs.empty": "このデバイスのログはまだありません",
+  "app.logs.online": "オンライン",
+  "app.logs.offline": "オフライン",
+  "app.logs.page": "{page} / {pages} ページ",
+  "app.error.macFormat.invalid": "不明な MAC 形式です（コロンまたはハイフンを選択してください）"
 }

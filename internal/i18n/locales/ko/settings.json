@@ -110,5 +110,9 @@
   "about.title": "정보",
   "about.text": "LAN Orangutan은 로컬 네트워크의 기기를 파악할 수 있도록 도와주는 네트워크 검색 및 모니터링 도구입니다.",
   "scan.title": "네트워크 스캔 중...",
-  "api.accessOff": "이 인스턴스에서는 API 토큰이 꺼져 있어(config.ini의 {setting}) 스크립트가 토큰으로 로그인할 수 없습니다. API를 사용하려면 다시 켜고 재시작하세요."
+  "api.accessOff": "이 인스턴스에서는 API 토큰이 꺼져 있어(config.ini의 {setting}) 스크립트가 토큰으로 로그인할 수 없습니다. API를 사용하려면 다시 켜고 재시작하세요.",
+  "storage.logRetention": "로그 보관 일수",
+  "storage.logRetentionHelp": "이 일수보다 오래된 온라인/오프라인 로그는 삭제됩니다. 0이면 영구 보관합니다. 기본값: {default}.",
+  "appearance.macFormat": "MAC 주소 형식",
+  "appearance.macFormatHelp": "기기 표에 MAC 주소를 표시하는 방식."
 }
