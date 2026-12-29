@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/291-Group/LAN-Orangutan/internal/uerr"
 )
@@ -105,27 +106,49 @@ func Classify(vendor, hostname string, openPorts []int) string {
 	return classifyByPorts(openPorts, indicativePorts)
 }
 
-// rule pairs a set of lower-case substrings with the type they indicate. The
-// first rule whose substring is contained in the (lower-cased) input wins, so
-// more specific rules are listed before broader ones.
+// rule pairs a set of lower-case strings with the type they indicate. The first
+// rule with a string found in the (lower-cased) input wins, so more specific
+// rules are listed before broader ones.
 type rule struct {
 	needles []string
 	typ     string
 }
 
-func matchRules(s string, rules []rule) string {
+func matchRules(s string, rules []rule, found func(s, needle string) bool) string {
 	s = strings.ToLower(s)
 	if s == "" {
 		return TypeUnknown
 	}
 	for _, r := range rules {
 		for _, n := range r.needles {
-			if strings.Contains(s, n) {
+			if found(s, n) {
 				return r.typ
 			}
 		}
 	}
 	return TypeUnknown
+}
+
+// containsWord reports whether word is in s and is not part of a longer word.
+func containsWord(s, word string) bool {
+	for from := 0; ; {
+		i := strings.Index(s[from:], word)
+		if i < 0 {
+			return false
+		}
+		start := from + i
+		end := start + len(word)
+		before, _ := utf8.DecodeLastRuneInString(s[:start])
+		after, _ := utf8.DecodeRuneInString(s[end:])
+		if !isWordRune(before) && !isWordRune(after) {
+			return true
+		}
+		from = start + 1
+	}
+}
+
+func isWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r)
 }
 
 // hostnameRules read the friendly name a device advertises. These are the most
@@ -146,7 +169,9 @@ var hostnameRules = []rule{
 }
 
 func classifyByHostname(hostname string) string {
-	return matchRules(hostname, hostnameRules)
+	// People run words together in hostnames ("homeserver", "hplaserjet"), so
+	// any part of the name counts.
+	return matchRules(hostname, hostnameRules, strings.Contains)
 }
 
 // definitivePorts point at exactly one kind of hardware: only a printer speaks
@@ -187,8 +212,8 @@ func classifyByPorts(openPorts []int, table map[int]string) string {
 // switch vendor) classify cleanly; multi-purpose makers get a best guess that
 // the user can override with a label.
 var vendorRules = []rule{
-	{[]string{"hewlett packard ent", "aruba"}, TypeRouter}, // HPE networking, before generic HP
-	{[]string{"canon", "epson", "brother", "lexmark", "xerox", "kyocera", "ricoh", "hewlett-packard", "hp inc"}, TypePrinter},
+	{[]string{"hewlett packard enterprise", "aruba"}, TypeRouter}, // HPE networking, before generic HP
+	{[]string{"canon", "epson", "brother", "lexmark", "xerox", "kyocera", "ricoh", "sindoricoh", "hewlett-packard", "hp inc"}, TypePrinter},
 	{[]string{"ubiquiti", "tp-link", "netgear", "d-link", "mikrotik", "cisco", "juniper", "ruckus", "zyxel", "meraki", "eero", "gl technologies", "gl-inet"}, TypeRouter},
 	{[]string{"synology", "qnap", "raspberry pi", "western digital", "supermicro"}, TypeServer},
 	{[]string{"roku", "sonos", "google, inc"}, TypeMediaPlayer},
@@ -200,5 +225,7 @@ var vendorRules = []rule{
 }
 
 func classifyByVendor(vendor string) string {
-	return matchRules(vendor, vendorRules)
+	// Company names are matched by whole words: "intel" is also the start of
+	// "Intelligent" and "Intelbras", which are in hundreds of vendor names.
+	return matchRules(vendor, vendorRules, containsWord)
 }

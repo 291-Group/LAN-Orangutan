@@ -46,6 +46,16 @@ func TestClassify(t *testing.T) {
 		{"nintendo console by vendor", "Nintendo Co.,Ltd", "", nil, TypeConsole},
 		{"dell computer by vendor", "Dell Inc.", "", nil, TypeComputer},
 		{"apple defaults to computer without hostname", "Apple, Inc.", "", nil, TypeComputer},
+		{"intel computer by vendor", "Intel Corporate", "", nil, TypeComputer},
+		{"hpe router by vendor", "Hewlett Packard Enterprise", "", nil, TypeRouter},
+		{"sindoricoh printer by vendor", "SINDORICOH", "", nil, TypePrinter},
+
+		// A vendor counts only as a whole word, not as part of a longer one.
+		{"intelbras is not intel", "Intelbras", "", nil, TypeUnknown},
+		{"intelligent is not intel", "Shenzhen Qihu Intelligent Technology Company Limited", "", nil, TypeUnknown},
+		{"sonoscape is not sonos", "sonoscape", "", nil, TypeUnknown},
+		{"modell is not dell", "Modelleisenbahn GmbH", "", nil, TypeUnknown},
+		{"whole word after a longer one", "Intelligent Devices, Intel Corporate", "", nil, TypeComputer},
 
 		// Priority: hostname beats a conflicting vendor guess.
 		{"printer hostname beats intel vendor", "Intel Corporate", "office-laserjet", nil, TypePrinter},
