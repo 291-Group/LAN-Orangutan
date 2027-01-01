@@ -229,3 +229,13 @@ func classifyByVendor(vendor string) string {
 	// "Intelligent" and "Intelbras", which are in hundreds of vendor names.
 	return matchRules(vendor, vendorRules, containsWord)
 }
+
+// IsPartialVendorGuess reports whether typ, saved for a device with this vendor
+// and hostname, came from versions that matched any part of a vendor's name and
+// is not what the device would be called now: a "Computer" that is one only
+// because "Intelbras" contains "intel".
+func IsPartialVendorGuess(vendor, hostname, typ string) bool {
+	return typ != TypeUnknown &&
+		Classify(vendor, hostname, nil) == TypeUnknown &&
+		matchRules(vendor, vendorRules, strings.Contains) == typ
+}

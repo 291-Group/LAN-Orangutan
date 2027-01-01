@@ -132,14 +132,23 @@ func (a *Authenticator) HasAPIToken() bool {
 	return a.apiTokenHash != ""
 }
 
+// MetricsPath is where Prometheus looks for numbers by default.
+const MetricsPath = "/metrics"
+
+// forPrograms reports whether r asks for something programs read rather than a
+// page a browser shows: the API and the metrics.
+func forPrograms(r *http.Request) bool {
+	return strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == MetricsPath
+}
+
 // apiTokenAuthenticated reports whether r presents the active API token.
 //
-// Only the API accepts a token. A browser page reached with a token in a header
+// Only the API and the metrics accept a token. A browser page reached with a token in a header
 // would have no session, so every link from it would bounce to the login form;
 // worse, it would invite people to put a long-lived credential in a URL or a
 // bookmark. Tokens are for programs, cookies are for browsers.
 func (a *Authenticator) apiTokenAuthenticated(r *http.Request) bool {
-	if !strings.HasPrefix(r.URL.Path, "/api/") {
+	if !forPrograms(r) {
 		return false
 	}
 

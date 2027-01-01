@@ -22,6 +22,7 @@ var (
 	deviceLocation   string
 	deviceType       string
 	deviceExpected   bool
+	deviceReserved   bool
 	deviceShowFormat string
 	expectAllClear   bool
 )
@@ -53,7 +54,7 @@ same object as GET /api/device?ip=<ip>: the stored record plus "online".`,
 
 var deviceSetCmd = &cobra.Command{
 	Use:   "set <ip>",
-	Short: "Change a device's label, hostname, vendor, notes, group, location, type or expected status",
+	Short: "Change a device's label, hostname, vendor, notes, group, location, type, expected or reserved status",
 	Long: `Change one or more of a device's fields. Only the flags you pass are changed.
 
   --label      A short tag shown next to the device in the list ("NAS",
@@ -67,12 +68,15 @@ var deviceSetCmd = &cobra.Command{
   --group      One of the groups in "orangutan groups" ("" for none).
   --location   Where the device is. A new place is added to the list.
   --type       One of the built-in types, or "auto" to let scans detect it again.
-  --expected   Mark the device as part of your known network (--expected=false to undo).`,
+  --expected   Mark the device as part of your known network (--expected=false to undo).
+  --reserved   Note that its IP address is reserved for it in your router
+               (--reserved=false to undo). This does not change the router.`,
 	Example: `  orangutan device set 192.168.1.20 --hostname "Living Room TV" --group Family
   orangutan device set 192.168.1.20 --hostname ""
   orangutan device set 192.168.1.25 --location "Living Room"
   orangutan device set 192.168.1.40 --vendor Sonos
   orangutan device set 192.168.1.30 --type Printer --expected
+  orangutan device set 192.168.1.30 --reserved
   orangutan device set 192.168.1.30 --label NAS --notes "Rack, shelf 2"`,
 	Args: cobra.ExactArgs(1),
 	RunE: runDeviceSet,
@@ -109,6 +113,7 @@ func init() {
 	f.StringVar(&deviceLocation, "location", "", `Location ("" for none)`)
 	f.StringVar(&deviceType, "type", "", fmt.Sprintf("Device type (%s, or auto)", strings.Join(scanner.KnownTypes, ", ")))
 	f.BoolVar(&deviceExpected, "expected", false, "Mark as expected (--expected=false to clear)")
+	f.BoolVar(&deviceReserved, "reserved", false, "Mark its IP address as reserved in your router (--reserved=false to clear)")
 
 	deviceExpectAllCmd.Flags().BoolVar(&expectAllClear, "clear", false, "Remove the expected mark from every device instead")
 
@@ -130,6 +135,8 @@ func runDeviceShow(cmd *cobra.Command, args []string) error {
 	}
 	if format == "json" {
 		// The same shape as /api/device: the record plus whether it is online.
+		// History has its own command.
+		d.OnlineHistory = nil
 		return printJSON(struct {
 			*types.Device
 			Online bool `json:"online"`
@@ -158,7 +165,7 @@ func runDeviceShow(cmd *cobra.Command, args []string) error {
 	}
 	row("IP", d.IP)
 	row("IPv6", d.IPv6)
-	row("MAC", d.MAC)
+	row("MAC", types.FormatMAC(d.MAC, store.MACFormat()))
 	row("Hostname", hostname)
 	vendor := scanner.DeviceVendor(d)
 	if d.CustomVendor != "" {
@@ -174,9 +181,13 @@ func runDeviceShow(cmd *cobra.Command, args []string) error {
 	row("Group", d.Group)
 	row("Location", d.Location)
 	row("Expected", yesNo(d.Expected))
+	row("Reserved IP", yesNo(d.Reserved))
 	row("Status", deviceStatus(d))
 	row("First seen", formatTime(d.FirstSeen))
 	row("Last seen", formatTime(d.LastSeen))
+	if d.IsOnline() && !d.OnlineSince.IsZero() && store.HistoryDays() > 0 {
+		row("Online since", formatTime(d.OnlineSince))
+	}
 	for _, a := range d.AddressHistory {
 		row("Was at", fmt.Sprintf("%s until %s", a.IP, formatTime(a.ChangedAt)))
 	}
@@ -198,7 +209,7 @@ func runDeviceShow(cmd *cobra.Command, args []string) error {
 func runDeviceSet(cmd *cobra.Command, args []string) error {
 	f := cmd.Flags()
 	var label, hostname, vendor, notes, group, location, typ *string
-	var custom, expected *bool
+	var custom, expected, reserved *bool
 	if f.Changed("label") {
 		label = &deviceLabel
 	}
@@ -230,8 +241,11 @@ func runDeviceSet(cmd *cobra.Command, args []string) error {
 	if f.Changed("expected") {
 		expected = &deviceExpected
 	}
-	if label == nil && hostname == nil && vendor == nil && notes == nil && group == nil && location == nil && typ == nil && expected == nil {
-		return fmt.Errorf("nothing to change: pass at least one of --label, --hostname, --vendor, --notes, --group, --location, --type, --expected")
+	if f.Changed("reserved") {
+		reserved = &deviceReserved
+	}
+	if label == nil && hostname == nil && vendor == nil && notes == nil && group == nil && location == nil && typ == nil && expected == nil && reserved == nil {
+		return fmt.Errorf("nothing to change: pass at least one of --label, --hostname, --vendor, --notes, --group, --location, --type, --expected, --reserved")
 	}
 
 	store, err := openStore()
@@ -242,7 +256,7 @@ func runDeviceSet(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("no device at %s", args[0])
 	}
 	if err := store.EditDevice(args[0], storage.DeviceEdit{
-		Label: label, Notes: notes, Group: group, Expected: expected,
+		Label: label, Notes: notes, Group: group, Expected: expected, Reserved: reserved,
 		Type: typ, CustomType: custom, CustomHostname: hostname, CustomVendor: vendor, Location: location,
 	}); err != nil {
 		return err

@@ -114,6 +114,7 @@ func init() {
 		lano MB GB KB ms s px Wi Fi WiFi Ethernet eth wlan en id
 		JavaScript Telnet FTP SSH NAS VLAN VLANs Bluetooth
 		Telegram Discord Slack ntfy Gotify Apprise Homebrew Home Assistant Webhook Webhooks
+		Wake on
 		http https network ip id seconds from to action new unexpected missing moved
 	`) {
 		allowedLatin[w] = true

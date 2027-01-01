@@ -23,7 +23,10 @@ type fakeStore struct {
 	hooks     []types.Webhook
 	results   map[string][]types.WebhookResult
 	lastCheck time.Time
+	lang      string
 }
+
+func (f *fakeStore) NotifyLanguage() string { return f.lang }
 
 func newFakeStore(hooks ...types.Webhook) *fakeStore {
 	return &fakeStore{devices: map[string]*types.Device{}, hooks: hooks, results: map[string][]types.WebhookResult{}}
@@ -81,7 +84,7 @@ func fastNotifier() *Notifier {
 }
 
 func samplePayload() Payload {
-	return NewPayload(Change{Event: EventNew, Device: types.Device{IP: "10.0.0.5"}, Time: t0})
+	return NewPayload("en", Change{Event: EventNew, Device: types.Device{IP: "10.0.0.5"}, Time: t0})
 }
 
 func TestSendPostsJSON(t *testing.T) {

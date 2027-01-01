@@ -51,6 +51,7 @@ func runReport(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to create file: %w", err)
 	}
 	data := report.NewData(store.GetDevices(), store.GetStats(), networkCount, time.Now())
+	data.MACFormat = store.MACFormat()
 	if err := report.Render(f, data); err != nil {
 		f.Close()
 		return fmt.Errorf("failed to write the report: %w", err)

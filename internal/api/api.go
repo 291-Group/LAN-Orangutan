@@ -27,10 +27,14 @@ import (
 	"github.com/291-Group/LAN-Orangutan/internal/storage"
 	"github.com/291-Group/LAN-Orangutan/internal/types"
 	"github.com/291-Group/LAN-Orangutan/internal/uerr"
+	"github.com/291-Group/LAN-Orangutan/internal/update"
 )
 
 // Handler handles API requests
 type Handler struct {
+	version string        // the running version, for the update check
+	updates update.Client // asks for the latest release, only when the user wants it
+
 	store   *storage.Storage
 	cfg     *config.Config
 	scanner *scanner.Scanner
@@ -133,6 +137,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleDevices(w, r)
 	case path == "device":
 		h.handleDevice(w, r)
+	case path == "device/history":
+		h.handleDeviceHistory(w, r)
+	case path == "device/wake":
+		h.handleDeviceWake(w, r)
+	case path == "device/check":
+		h.handleDeviceCheck(w, r)
 	case path == "devices/mark-expected":
 		h.handleMarkAllExpected(w, r)
 	case path == "networks":
@@ -155,6 +165,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleScanContinuous(w, r)
 	case path == "scan/service-detection":
 		h.handleScanServiceDetection(w, r)
+	case path == "scan/time-limit":
+		h.handleScanTimeLimit(w, r)
 	case path == "scan/interval":
 		h.handleScanInterval(w, r)
 	case path == "scan/networks":
@@ -171,6 +183,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleStatus(w, r)
 	case path == "settings":
 		h.handleSettings(w, r)
+	case path == "settings/history":
+		h.handleHistoryDays(w, r)
+	case path == "settings/mac-format":
+		h.handleMACFormat(w, r)
+	case path == "update":
+		h.handleUpdate(w, r)
 	case path == "token":
 		h.handleAPIToken(w, r)
 	case path == "snapshots":
@@ -181,6 +199,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleBackup(w, r)
 	case path == "backup/restore":
 		h.handleBackupRestore(w, r)
+	case path == "footer":
+		h.handleFooter(w, r)
 	case path == "report":
 		h.handleReport(w, r)
 	case path == "webhooks":
@@ -223,7 +243,10 @@ type deviceOut struct {
 	PrivateMAC bool `json:"private_mac"`
 }
 
+// withStatus takes a copy the store handed out, and leaves out the online
+// history, which has its own endpoint.
 func withStatus(d *types.Device) deviceOut {
+	d.OnlineHistory = nil
 	return deviceOut{Device: d, Online: d.IsOnline(), PrivateMAC: d.HasPrivateMAC()}
 }
 
@@ -247,7 +270,7 @@ func (h *Handler) writeDevicesCSV(w http.ResponseWriter, devices map[string]*typ
 
 	_ = cw.Write([]string{
 		"IP Address", "MAC Address", "Hostname", "Vendor", "Label",
-		"Notes", "Group", "Location", "First Seen", "Last Seen", "Status",
+		"Notes", "Group", "Location", "First Seen", "Last Seen", "Status", "Reserved",
 	})
 
 	for _, d := range sorted {
@@ -261,7 +284,7 @@ func (h *Handler) writeDevicesCSV(w http.ResponseWriter, devices map[string]*typ
 			types.CSVCell(d.Label), types.CSVCell(d.Notes), types.CSVCell(d.Group), types.CSVCell(d.Location),
 			d.FirstSeen.Format("2006-01-02 15:04:05"),
 			d.LastSeen.Format("2006-01-02 15:04:05"),
-			status,
+			status, types.YesNo(d.Reserved),
 		})
 	}
 }
@@ -306,6 +329,7 @@ func (h *Handler) handleDevice(w http.ResponseWriter, r *http.Request) {
 			Notes          *string `json:"notes"`
 			Group          *string `json:"group"`
 			Expected       *bool   `json:"expected"`
+			Reserved       *bool   `json:"reserved"`
 			Type           *string `json:"type"`
 			CustomType     *bool   `json:"custom_type"`
 			CustomHostname *string `json:"custom_hostname"`
@@ -339,7 +363,7 @@ func (h *Handler) handleDevice(w http.ResponseWriter, r *http.Request) {
 		if err := h.store.EditDevice(ip, storage.DeviceEdit{
 			Label: req.Label, Notes: req.Notes, Group: req.Group, Expected: req.Expected,
 			Type: req.Type, CustomType: req.CustomType, CustomHostname: req.CustomHostname,
-			CustomVendor: req.CustomVendor, Location: req.Location,
+			CustomVendor: req.CustomVendor, Location: req.Location, Reserved: req.Reserved,
 		}); err != nil {
 			h.fail(w, inputStatus(err), err)
 			return
@@ -514,7 +538,8 @@ func (h *Handler) handleScan(w http.ResponseWriter, r *http.Request) {
 	defer notify.Begin(h.store).Finish()
 
 	// Perform scan
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+	h.allowLongResponse(w, 1)
+	ctx, cancel := context.WithTimeout(r.Context(), h.scanTimeLimit())
 	defer cancel()
 
 	result, err := h.scanner.Scan(ctx, cidr)
@@ -576,6 +601,7 @@ func (h *Handler) scanAllNetworks(w http.ResponseWriter, r *http.Request) {
 		h.error(w, http.StatusNotFound, "no networks detected")
 		return
 	}
+	h.allowLongResponse(w, len(detected))
 
 	// Tell the webhooks what this scan changed, once it is over (see
 	// handleScan for why this waits until the request is accepted).
@@ -616,7 +642,6 @@ func (h *Handler) scanAllNetworks(w http.ResponseWriter, r *http.Request) {
 		summary.Duration = scan.Duration
 		result.Networks = append(result.Networks, summary)
 		result.ScannedCount++
-		result.DeviceCount += scan.DeviceCount
 		scannedCIDRs = append(scannedCIDRs, n.CIDR)
 	}
 
@@ -624,12 +649,11 @@ func (h *Handler) scanAllNetworks(w http.ResponseWriter, r *http.Request) {
 	// subnet cannot be swept) enrich devices by MAC rather than being listed per
 	// address, so they go through MergeIPv6Neighbors. mDNS announcements merge as
 	// an ordinary secondary source.
-	if known, fallback := h.mergeARP(r.Context(), scannedCIDRs, failedCIDRs); known > 0 {
+	if known, _ := h.mergeARP(r.Context(), scannedCIDRs, failedCIDRs); known > 0 {
 		result.Networks = append(result.Networks, networkScanSummary{
 			Network: "ARP table", Status: "scanned", DeviceCount: known,
 		})
 		result.ScannedCount++
-		result.DeviceCount += fallback
 	}
 	// An IPv6 network in the list was already scanned through the neighbour
 	// table, so running the neighbour pass again would count its devices twice.
@@ -640,7 +664,6 @@ func (h *Handler) scanAllNetworks(w http.ResponseWriter, r *http.Request) {
 					Network: "IPv6 neighbors", Status: "scanned", DeviceCount: len(ipv6),
 				})
 				result.ScannedCount++
-				result.DeviceCount += len(ipv6)
 			}
 		}
 	}
@@ -650,12 +673,12 @@ func (h *Handler) scanAllNetworks(w http.ResponseWriter, r *http.Request) {
 				Network: "mDNS", Status: "scanned", DeviceCount: len(mdns),
 			})
 			result.ScannedCount++
-			result.DeviceCount += len(mdns)
 		}
 	}
 
 	// Only a request where nothing at all could be scanned counts as a failure.
 	result.Success = result.ScannedCount > 0
+	result.DeviceCount = h.store.CountSeenSince(result.Timestamp)
 	h.success(w, result)
 }
 
@@ -1241,12 +1264,13 @@ func (h *Handler) handleReport(w http.ResponseWriter, r *http.Request) {
 	// saved from.
 	data := report.NewData(h.store.GetDevices(), h.store.GetStats(), networkCount, time.Now())
 	data.Lang = i18n.FromRequest(r)
+	data.MACFormat = h.store.MACFormat()
 	_ = report.Render(w, data)
 }
 
 // scanNetwork scans a single network and merges the results into storage.
 func (h *Handler) scanNetwork(ctx context.Context, cidr string) (*types.ScanResult, error) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, h.scanTimeLimit())
 	defer cancel()
 
 	result, err := h.scanner.Scan(ctx, cidr)

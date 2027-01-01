@@ -8,6 +8,7 @@
   "forHomebrewDocs": "공식 Homebrew에 맞게 설치 안내 업데이트 (#64)",
   "forCsvOrder": "CSV 내보내기에서 기기를 IP 주소순으로 정렬 (#68)",
   "forPlainHTTP": "일반 HTTP에서 로그인되지 않는 문제 수정 (#73)",
+  "forVendorNames": "제조사 이름으로 기기 유형을 더 정확하게 추정 (#77)",
   "community": "아이디어, 보고, 테스트",
   "builtWith": "사용한 기술",
   "builtGo": "언어 및 표준 라이브러리",

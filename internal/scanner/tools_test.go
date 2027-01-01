@@ -1,7 +1,10 @@
 package scanner
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"os/exec"
 	"runtime"
 	"strings"
 	"testing"
@@ -67,5 +70,32 @@ func TestNmapFallbackPathsAreAbsolute(t *testing.T) {
 		if !strings.Contains(strings.ToLower(p), "nmap") {
 			t.Errorf("fallback path %q does not point at nmap", p)
 		}
+	}
+}
+
+// A crash, a scan that ran out of time and an nmap error of its own need
+// different advice. Only the last can be a matter of running as root.
+func TestCrashAndTimeoutAdvice(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		err := exec.Command("sh", "-c", "kill -SEGV $$").Run()
+		if !crashed(err) {
+			t.Errorf("a program killed by a signal should count as crashed: %v", err)
+		}
+		if err := exec.Command("sh", "-c", "exit 1").Run(); crashed(err) {
+			t.Errorf("exit status 1 is not a crash: %v", err)
+		}
+	}
+	crash := ScanFailureMessage(fmt.Errorf("%w (signal: segmentation fault)", errNmapCrashed), nil)
+	timeout := ScanFailureMessage(context.DeadlineExceeded, nil)
+	for _, msg := range []string{crash, timeout} {
+		if strings.Contains(msg, "root") || strings.Contains(msg, "Administrator") {
+			t.Errorf("should not suggest running as root: %q", msg)
+		}
+	}
+	if !strings.Contains(crash, "nmap crashed") || !strings.Contains(strings.ToLower(crash), "reinstall") {
+		t.Errorf("crash message: %q", crash)
+	}
+	if !strings.Contains(timeout, "scan_time_limit") {
+		t.Errorf("timeout message: %q", timeout)
 	}
 }

@@ -19,7 +19,7 @@ type Diff struct {
 // DeviceChange is a device present in both lists whose details differ, with
 // the names of the fields that changed. Field names are the JSON names of the
 // device fields: ip, hostname, vendor, type, custom_hostname, custom_vendor,
-// label, group, location and expected.
+// label, group, location, expected and reserved.
 type DeviceChange struct {
 	Before types.Device `json:"before"`
 	After  types.Device `json:"after"`
@@ -38,7 +38,7 @@ func key(d types.Device) string {
 
 // changedFields lists the fields that differ between two matched devices:
 // what the scan saw (address, name, vendor, type) and what the user set
-// (custom hostname, label, group, location, expected), so a comparison shows
+// (custom hostname, label, group, location, expected, reserved), so a comparison shows
 // both kinds of change. LastSeen always moves and notes are free text, so
 // neither is compared.
 func changedFields(before, after types.Device) []string {
@@ -59,6 +59,9 @@ func changedFields(before, after types.Device) []string {
 	add("location", before.Location, after.Location)
 	if before.Expected != after.Expected {
 		f = append(f, "expected")
+	}
+	if before.Reserved != after.Reserved {
+		f = append(f, "reserved")
 	}
 	return f
 }
@@ -87,10 +90,9 @@ func FieldValue(d types.Device, field string) string {
 	case "location":
 		return d.Location
 	case "expected":
-		if d.Expected {
-			return "yes"
-		}
-		return "no"
+		return types.YesNo(d.Expected)
+	case "reserved":
+		return types.YesNo(d.Reserved)
 	}
 	return ""
 }

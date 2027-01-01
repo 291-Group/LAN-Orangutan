@@ -343,19 +343,35 @@ func GetDefaultGateway() (string, error) {
 		}
 	}
 
-	// Parse netstat output (works on macOS and as fallback)
-	lines := strings.Split(string(output), "\n")
-	for _, line := range lines {
+	return parseNetstatGateway(string(output)), nil
+}
+
+// parseNetstatGateway finds the default gateway in `netstat -rn`, or returns
+// "". Unix puts the gateway second. Windows puts the netmask, 0.0.0.0, there
+// and the gateway third, followed by the interface and the metric, of which
+// the lowest wins. A Tailscale exit node also shows up as a default route; it
+// is not the network's gateway, so it is passed over.
+func parseNetstatGateway(output string) string {
+	best, bestMetric := "", 0
+	for _, line := range strings.Split(output, "\n") {
 		fields := strings.Fields(line)
-		if len(fields) >= 2 && (fields[0] == "default" || fields[0] == "0.0.0.0") {
-			gateway := fields[1]
-			if net.ParseIP(gateway) != nil {
-				return gateway, nil
-			}
+		if len(fields) < 2 || (fields[0] != "default" && fields[0] != "0.0.0.0") {
+			continue
+		}
+		gateway, metric := fields[1], 0
+		if gateway == "0.0.0.0" && len(fields) >= 5 {
+			gateway = fields[2]
+			metric, _ = strconv.Atoi(fields[4])
+		}
+		ip := net.ParseIP(gateway)
+		if ip == nil || ip.IsUnspecified() || IsTailscaleNetwork(gateway+"/32") {
+			continue
+		}
+		if best == "" || metric < bestMetric {
+			best, bestMetric = gateway, metric
 		}
 	}
-
-	return "", nil
+	return best
 }
 
 // GetDNSServers returns configured DNS servers

@@ -20,6 +20,7 @@ type Contributor struct {
 // the app, then outside contributors, newest first.
 var codeContributors = []Contributor{
 	{Name: "291 Group", URL: "https://291group.com", For: "credits.for291Group"},
+	{Handle: "Claniel", For: "credits.forVendorNames"},
 	{Handle: "gdtools", For: "credits.forPlainHTTP"},
 	{Handle: "Branson404", For: "credits.forCsvOrder"},
 	{Handle: "chrisfinazzo", For: "credits.forHomebrewDocs"},
@@ -37,7 +38,7 @@ var communityContributors = []string{
 	"Bluesguy1984", "chraso", "corasaniti", "dao55", "dax29", "dbm26", "dcchillin46",
 	"devra1", "Extra-Citron-7630", "forke24x7", "gaborb92", "GrafDogi",
 	"ivrlx", "JanusHoi", "KevinESchreiber", "kognor1982", "LalaDK", "Louai199", "luciancelmare",
-	"ludwikus-glitch", "maurognx", "msanaullahsahar", "Rirmach", "sbrl", "technoplayer", "tolga-balci", "wmgordon3",
+	"ludwikus-glitch", "maurognx", "msanaullahsahar", "Rirmach", "robalx", "sbrl", "technoplayer", "tolga-balci", "wmgordon3",
 	"y90ziv", "Yusufbek10",
 }
 
@@ -72,6 +73,7 @@ func (h *Handler) handleCredits(w http.ResponseWriter, r *http.Request) {
 			Theme:       h.cfg.UI.Theme,
 			Version:     h.version,
 			AuthEnabled: h.auth.Enabled(),
+			FooterText:  h.store.VisibleFooter(),
 		},
 		Code:      codeContributors,
 		Community: communityContributors,

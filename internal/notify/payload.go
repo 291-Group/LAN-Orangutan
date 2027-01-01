@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/291-Group/LAN-Orangutan/internal/i18n"
 	"github.com/291-Group/LAN-Orangutan/internal/scanner"
 	"github.com/291-Group/LAN-Orangutan/internal/types"
 
@@ -62,15 +63,17 @@ type PayloadDevice struct {
 	Type     string `json:"type"`
 }
 
-// NewPayload builds the body for one change. Messages are in English on
-// purpose: they are read in whatever service receives them, not in this app.
-func NewPayload(c Change) Payload {
+// NewPayload builds the body for one change. Only the one-line message is in
+// lang; the event name and the device fields are the same in every language, so
+// a script that reads them does not depend on it.
+func NewPayload(lang string, c Change) Payload {
 	d := c.Device
+	text := Message(lang, c)
 	return Payload{
 		Event:   c.Event,
 		Time:    c.Time.Format(time.RFC3339),
-		Text:    Message(c),
-		Content: Message(c),
+		Text:    text,
+		Content: text,
 		Device: PayloadDevice{
 			IP:       d.IP,
 			MAC:      d.MAC,
@@ -86,8 +89,8 @@ func NewPayload(c Change) Payload {
 
 // TestPayload is what the Send test button posts. It uses a made-up device so a
 // receiver that parses the device fields sees the real shape.
-func TestPayload(now time.Time) Payload {
-	return NewPayload(Change{
+func TestPayload(lang string, now time.Time) Payload {
+	return NewPayload(lang, Change{
 		Event: EventTest,
 		Device: types.Device{
 			IP:       "192.0.2.10",
@@ -98,23 +101,37 @@ func TestPayload(now time.Time) Payload {
 	})
 }
 
-// Message is the one-line, human-readable description of a change.
-func Message(c Change) string {
+// Message is the one-line, human-readable description of a change, in
+// lang.
+func Message(lang string, c Change) string {
 	d := c.Device
-	name := deviceName(&d)
+	name := isolate(lang, deviceName(&d))
 	switch c.Event {
 	case EventNew:
-		return fmt.Sprintf("New device on the network: %s", name)
+		return i18n.T(lang, "notify.new", "name", name)
 	case EventUnexpected:
-		return fmt.Sprintf("Unexpected device online: %s", name)
+		return i18n.T(lang, "notify.unexpected", "name", name)
 	case EventMissing:
-		return fmt.Sprintf("Expected device missing: %s, last seen %s", name, d.LastSeen.Local().Format("2006-01-02 15:04"))
+		return i18n.T(lang, "notify.missing", "name", name,
+			"time", isolate(lang, d.LastSeen.Local().Format("2006-01-02 15:04")))
 	case EventMoved:
-		return fmt.Sprintf("Device changed address: %s moved from %s to %s", deviceTitle(&d), c.PreviousIP, d.IP)
+		return i18n.T(lang, "notify.moved", "name", isolate(lang, deviceTitle(&d)),
+			"from", isolate(lang, c.PreviousIP), "to", isolate(lang, d.IP))
 	case EventTest:
-		return "Test notification from LAN Orangutan. This webhook is working."
+		return i18n.T(lang, "notify.test")
 	}
 	return fmt.Sprintf("%s: %s", c.Event, name)
+}
+
+// isolate wraps a value in Unicode's invisible isolate marks when lang is
+// written right to left. Without them an address or a Latin name inside an
+// Arabic or Hebrew sentence gets its parts shown in the wrong order, and a chat
+// app gives no other way to mark it.
+func isolate(lang, s string) string {
+	if i18n.Get(lang).Dir != "rtl" {
+		return s
+	}
+	return "\u2068" + s + "\u2069"
 }
 
 // deviceTitle is the best name for a device: the user's label, then its

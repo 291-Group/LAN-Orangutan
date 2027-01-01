@@ -1,6 +1,9 @@
 {
   "settings.saved": "已保存",
   "settings.couldNotSave": "无法保存",
+  "settings.update.available": "版本 {version} 已发布",
+  "settings.update.none": "你使用的是最新版本（{version}）。",
+  "settings.update.failed": "无法连接 GitHub，稍后会重试。",
   "settings.enterNumber": "请输入数字",
   "settings.noneYet": "暂无。",
   "settings.removeCidr": "移除 {cidr}",

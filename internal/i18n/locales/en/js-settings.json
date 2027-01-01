@@ -1,6 +1,9 @@
 {
   "settings.saved": "Saved",
   "settings.couldNotSave": "Could not save",
+  "settings.update.available": "Version {version} is available",
+  "settings.update.none": "You have the latest version ({version}).",
+  "settings.update.failed": "Could not reach GitHub. It will try again later.",
   "settings.enterNumber": "Enter a number",
   "settings.noneYet": "None yet.",
   "settings.removeCidr": "Remove {cidr}",

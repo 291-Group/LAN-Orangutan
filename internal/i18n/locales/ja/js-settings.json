@@ -1,6 +1,9 @@
 {
   "settings.saved": "保存しました",
   "settings.couldNotSave": "保存できませんでした",
+  "settings.update.available": "バージョン {version} を利用できます",
+  "settings.update.none": "最新バージョン ({version}) です。",
+  "settings.update.failed": "GitHub に接続できませんでした。後でもう一度試します。",
   "settings.enterNumber": "数値を入力してください",
   "settings.noneYet": "まだありません。",
   "settings.removeCidr": "{cidr} を削除",

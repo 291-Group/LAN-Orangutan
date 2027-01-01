@@ -1,0 +1,7 @@
+{
+  "new": "네트워크에 새 기기: {name}",
+  "unexpected": "예상 외 기기 온라인: {name}",
+  "missing": "예상 기기 누락: {name}, 마지막 확인 {time}",
+  "moved": "기기 주소 변경: {name}, {from}에서 {to}(으)로",
+  "test": "LAN Orangutan에서 보낸 테스트 알림입니다. 이 웹훅은 정상 작동합니다."
+}

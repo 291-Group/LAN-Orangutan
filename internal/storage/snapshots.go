@@ -46,7 +46,9 @@ func (s *Storage) SaveSnapshot(name string) (types.SnapshotMeta, error) {
 	unlock := s.readLock()
 	devices := make([]types.Device, 0, len(s.devices))
 	for _, d := range s.devices {
-		devices = append(devices, *d)
+		dc := *d
+		dc.OnlineHistory = nil // a snapshot is one moment
+		devices = append(devices, dc)
 	}
 	unlock()
 

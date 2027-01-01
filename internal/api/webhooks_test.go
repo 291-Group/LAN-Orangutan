@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -17,6 +18,7 @@ type webhookResponse struct {
 	Data    struct {
 		Webhooks []webhookView `json:"webhooks"`
 		Events   []string      `json:"events"`
+		Language string        `json:"language"`
 		Result   *struct {
 			Success bool   `json:"success"`
 			Status  int    `json:"status"`
@@ -145,5 +147,45 @@ func TestAPIWebhookTest(t *testing.T) {
 
 	if code, _ := callWebhooks(t, h, http.MethodPost, "/api/webhooks/test", `{"id":"missing"}`); code != http.StatusNotFound {
 		t.Errorf("unknown id: got %d", code)
+	}
+}
+
+// The language action changes what a webhook receives, and a bad one changes
+// nothing.
+func TestAPIWebhookLanguage(t *testing.T) {
+	h, store := newTestAPI(t)
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = string(b)
+	}))
+	defer srv.Close()
+	if _, err := store.AddWebhook("", srv.URL, []string{"new"}); err != nil {
+		t.Fatal(err)
+	}
+	id := store.GetWebhooks()[0].ID
+	send := func() string {
+		callWebhooks(t, h, http.MethodPost, "/api/webhooks/test", `{"id":"`+id+`"}`)
+		return got
+	}
+
+	if _, resp := callWebhooks(t, h, http.MethodGet, "/api/webhooks", ""); resp.Data.Language != "en" {
+		t.Errorf("default language = %q", resp.Data.Language)
+	}
+	if s := send(); !strings.Contains(s, "Test notification from LAN Orangutan. This webhook is working.") {
+		t.Errorf("English test = %s", s)
+	}
+	code, resp := callWebhooks(t, h, http.MethodPost, "/api/webhooks", `{"action":"language","language":"fr"}`)
+	if code != http.StatusOK || resp.Data.Language != "fr" || len(resp.Data.Webhooks) != 1 {
+		t.Errorf("set French: %d %+v", code, resp)
+	}
+	if s := send(); !strings.Contains(s, "Notification de test") || !strings.Contains(s, `"event":"test"`) {
+		t.Errorf("French test = %s", s)
+	}
+	if code, _ := callWebhooks(t, h, http.MethodPost, "/api/webhooks", `{"action":"language","language":"xx"}`); code != http.StatusBadRequest {
+		t.Errorf("bad language: %d", code)
+	}
+	if l := store.NotifyLanguage(); l != "fr" {
+		t.Errorf("a bad language changed it to %q", l)
 	}
 }

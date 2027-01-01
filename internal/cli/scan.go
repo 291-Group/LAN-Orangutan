@@ -12,6 +12,7 @@ import (
 	"github.com/291-Group/LAN-Orangutan/internal/network"
 	"github.com/291-Group/LAN-Orangutan/internal/notify"
 	"github.com/291-Group/LAN-Orangutan/internal/scanner"
+	"github.com/291-Group/LAN-Orangutan/internal/types"
 )
 
 var scanCmd = &cobra.Command{
@@ -112,6 +113,7 @@ func runScan(cmd *cobra.Command, args []string) error {
 	type failure struct{ cidr, reason string }
 	var failed []failure
 
+	limit := time.Duration(store.ScanTimeLimitOrDefault(cfg.Scanning.ScanTimeLimit)) * time.Minute
 	for _, cidr := range networks {
 		// Check rate limit
 		lastScan := store.GetLastScan(cidr)
@@ -126,7 +128,7 @@ func runScan(cmd *cobra.Command, args []string) error {
 			fmt.Println("This network is too large to check every address, so only known devices and the addresses near this machine's own are checked.")
 		}
 
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), limit)
 		result, err := s.Scan(ctx, cidr)
 		cancel()
 
@@ -163,7 +165,7 @@ func runScan(cmd *cobra.Command, args []string) error {
 				}
 				rows = append(rows, []string{
 					d.IP,
-					orDash(d.MAC),
+					orDash(types.FormatMAC(d.MAC, store.MACFormat())),
 					truncate(orDash(d.Hostname), 20),
 					truncate(orDash(d.Vendor), 30),
 				})

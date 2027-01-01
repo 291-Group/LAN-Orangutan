@@ -39,9 +39,12 @@ By [291 Group](https://291group.com)
 - Password protected, with a password you set the first time you open it<br>
 - Label, group, and add notes to devices, with your own group names and locations<br>
 - Labels and notes follow a device by its MAC address when it gets a new IP, even when devices swap addresses<br>
+- Mark the devices whose IP address is reserved in your router, with a column for it<br>
+- See when each device came online and went offline, for the last 30 days or as long as you choose<br>
 - Rename a device's hostname or vendor, or set its type yourself, and scans keep your choice<br>
 - Give your networks your own names, like "Home Network" or "Garage VLAN"<br>
 - Save a snapshot of your network and compare it later to see what changed<br>
+- Wake a sleeping computer (Wake-on-LAN) from the dashboard or the command line, and see when it is back<br>
 - Mark the devices you expect, and get told when something new appears or something goes missing<br>
 - See which devices use a private (randomized) MAC address, which some phones change, so you know which labels may not stick<br>
 - Notifications by webhook to Telegram, Discord, Slack, ntfy, Gotify, Apprise, Home Assistant or anything that takes JSON<br>
@@ -50,7 +53,10 @@ By [291 Group](https://291group.com)
 - Multi-network support, with faster scans of networks reached through a router or VPN, tuned automatically<br>
 - Tailscale integration - connect, disconnect, and discover tailnet peers from inside the app<br>
 - Live scan progress you can cancel<br>
-- Modern web dashboard with light/dark mode, and table columns you can resize<br>
+- Modern web dashboard with light/dark mode, and table columns you can resize or hide<br>
+- Prometheus metrics at `/metrics`, for Grafana and other monitoring tools<br>
+- Your own line in the page footer, such as who to ask for help<br>
+- MAC addresses written the way your equipment wants them, with colons, hyphens or dots<br>
 - Full CLI with JSON output, able to do everything the web interface can<br>
 - REST API with tokens, for scripts, dashboards and agents<br>
 - Available in 16 languages, including Arabic and Hebrew right to left<br>
@@ -175,7 +181,8 @@ Discovery needs to see your real network. How you run LAN Orangutan decides whet
 | Binary, Linux, with `sudo` | Yes | Yes | Everything works |
 | Binary, macOS, with `sudo` | Yes | Yes | Everything works |
 | Binary, Windows, as Administrator | Yes | Yes | Everything works |
-| Binary, any OS, without `sudo` | Yes | No | IP addresses and hostnames only |
+| Binary, Linux or macOS, without `sudo` | Yes | Yes | On your own network. Port 291 still needs `sudo` on Linux, so pick another with `--port` |
+| Binary, Windows, not as Administrator | Yes | No | IP addresses and hostnames only |
 | `.deb` / `.rpm` / `.apk` package | Yes | Yes | Runs as a root service |
 | **Docker on Linux, host networking** | **Yes** | **Yes** | The supported Docker setup |
 | Docker on Linux, bridge networking | No | No | Sees only other containers |
@@ -195,7 +202,7 @@ LAN Orangutan detects this situation itself. If it cannot reach a real network i
 ## CLI Usage
 
 ```bash
-# Scan network (use sudo for MAC addresses and vendor info)
+# Scan network (sudo is the most thorough, see "Why sudo?" below)
 sudo orangutan scan                    # Scan default network
 sudo orangutan scan 192.168.1.0/24     # Scan specific network
 sudo orangutan scan all                # Scan all detected networks
@@ -222,8 +229,15 @@ orangutan device set 192.168.1.20 --hostname "Living Room TV" --group Family
 orangutan device set 192.168.1.20 --hostname ""     # Back to the scanned name
 orangutan device set 192.168.1.40 --vendor Sonos     # Your own vendor; "" goes back to the detected one
 orangutan device set 192.168.1.30 --type Printer --expected
+orangutan device set 192.168.1.30 --reserved          # Its IP is reserved in your router; a note, the router is not changed
+orangutan list --reserved                             # Only the devices marked that way
 orangutan device set 192.168.1.25 --location "Living Room"
 orangutan device set 192.168.1.30 --label NAS --notes "Rack, shelf 2"
+orangutan wake NAS                                    # Wake a sleeping device, by IP, MAC, label or hostname
+orangutan wake NAS --wait                             # And wait up to 2 minutes for it to come online
+orangutan ping NAS                                    # Ping it, by any of the same names
+orangutan history NAS                                 # When it came online and went offline
+orangutan live                                        # Watch the list update; takes the same filters as list
 orangutan device delete 192.168.1.40
 orangutan device expect-all            # Mark every current device as expected
 orangutan device expect-all --clear    # Remove the mark from every device
@@ -265,6 +279,7 @@ orangutan webhook add https://ntfy.sh/my-topic --events missing,unexpected
 orangutan webhook test 1               # Send a test message and show the answer
 orangutan webhook set 1 --name Phone --events new,missing
 orangutan webhook disable 1            # Or enable; keeps it in the list
+orangutan webhook language fr          # Language of the messages; without a code, shows it
 orangutan webhook delete 1
 
 # Export
@@ -278,6 +293,10 @@ orangutan settings                     # The settings the Settings page can chan
 orangutan settings set scan_interval 600
 orangutan settings set networks 192.168.10.0/24,10.0.5.0/24
 orangutan settings reset scan_interval # Back to the config file's value
+orangutan settings set scan_time_limit 30 # Let a scan of a very large network run for 30 minutes
+orangutan settings set history_days 90    # Keep 90 days of online history (0 to 365, 0 turns it off)
+orangutan settings set mac_format hyphen  # Or colon, dot4 (d85e.d343.159c), hyphen4 (d85e-d343-159c)
+orangutan footer set "Questions? Ask Sam" # Your own line in the page footer; also hide, show and reset
 orangutan networks                     # Show detected networks
 orangutan networks name 192.168.0.0/24 "Home Network"
 orangutan networks name 192.168.0.0/24 # Back to the automatic name
@@ -289,12 +308,9 @@ The `scan all` CLI command also reads the IPv6 neighbor cache and folds dual-sta
 
 ### Why sudo?
 
-Running with `sudo` (or as Administrator on Windows) allows nmap to:
-- Read the ARP table to get MAC addresses
-- Look up device vendors from MAC addresses
-- Get more accurate hostname resolution
+Running with `sudo` (or as Administrator on Windows) lets nmap find devices with ARP, the quickest and most thorough way on a local network, and read their MAC addresses.
 
-Without elevated privileges, you'll still see device IPs but MAC addresses and vendors will be missing.
+Without it, on Linux and macOS, LAN Orangutan sends one small packet to every address and reads your system's own ARP table to see who answered. That still finds the devices with their MAC addresses and vendors, in seconds, without trying to connect to every address. On Windows, MAC addresses and vendors may be missing.
 
 ## Web Dashboard
 
@@ -302,6 +318,7 @@ The web dashboard provides:
 - Real-time device status (online/offline)
 - Device types (Server, Desktop, Laptop, Mobile, IoT and more), plus your own groups and locations
 - Labels and notes for each device
+- When a device came online and went offline: click its "last seen" time
 - Search and filter devices
 - Export to CSV/JSON
 - Continuous scanning you can toggle on or off, keeping the view live
@@ -312,7 +329,7 @@ The web dashboard provides:
 
 Scans run in the background, so the dashboard stays responsive and a long scan will not time out. Progress shows which network is being scanned, how many devices have been found, and a time estimate based on how long that network took to scan last time. Scanning a large network takes a few minutes, and you can cancel at any point.
 
-A network larger than a `/16` (65,536 addresses) is too big to check address by address. There, a scan checks the devices this machine already knows about, the devices found by earlier scans, and the 256 addresses around this machine's own. To cover other parts of it, add the ranges you use with the `networks` setting.
+A network larger than a `/16` (65,536 addresses) is too big to check address by address. There, a scan checks the devices this machine already knows about, the devices found by earlier scans, and the 256 addresses around this machine's own. A `/16` itself can take 20 minutes or more, so raise the scan time limit in Settings before scanning one; the limit is 5 minutes unless you change it. To cover other parts of a larger network, add the ranges you use with the `networks` setting.
 
 The first scan of a network has no previous timing to estimate from, so it shows elapsed time instead of a percentage.
 
@@ -322,7 +339,7 @@ Chrome and Edge can install the dashboard as an app, with its own window and ico
 
 ## Languages
 
-LAN Orangutan is available in English, Arabic, Bengali, Chinese, French, German, Hebrew, Hindi, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish and Ukrainian. Pick one from the language menu in the header. Your browser remembers the choice, so everyone using the same instance can have their own, and English is the default. Arabic and Hebrew use a right to left layout, and the HTML report downloaded from the dashboard comes out in the language you are using. The CLI and notification messages stay in English.
+LAN Orangutan is available in English, Arabic, Bengali, Chinese, French, German, Hebrew, Hindi, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish and Ukrainian. Pick one from the language menu in the header. Your browser remembers the choice, so everyone using the same instance can have their own, and English is the default. Arabic and Hebrew use a right to left layout, and the HTML report downloaded from the dashboard comes out in the language you are using. Notification messages have their own language setting (see [Notifications](#notifications)). The CLI stays in English.
 
 If you speak one of these languages and something reads wrong, or you would like another language added, say so in [Discussion #53](https://github.com/291-Group/LAN-Orangutan/discussions/53).
 
@@ -361,8 +378,10 @@ Every webhook gets a JSON `POST`:
 ```
 
 The same message is in `text` and `content`, so most services show it with no
-setup. Messages are always in English, whatever language the interface is in,
-because they are read in another app.
+setup. Messages are in English unless you pick another of the 16 languages under
+**Settings → Notifications**, or with `orangutan webhook language fr`. The choice
+covers every webhook. Only the message is translated: the event names and device
+fields stay the same, so scripts that read those keep working.
 
 | Service | URL to paste |
 |---|---|
@@ -419,7 +438,7 @@ curl -H "Authorization: Bearer lano_your-token-here" \
      http://localhost:291/api/devices
 ```
 
-A token is only accepted on `/api/` paths. Browser pages still use a normal
+A token is only accepted on `/api/` paths and `/metrics`. Browser pages still use a normal
 login, so a token is no use for sharing a dashboard link.
 
 ### Reading
@@ -428,17 +447,18 @@ login, so a token is no use for sharing a dashboard link.
 |---|---|
 | `GET /api/devices` | Every device: address, MAC, hostname (and your own name for it, if set), vendor, type, group, location, label, first and last seen, whether it is `online`, and whether its MAC is a private one that may change (`private_mac`) |
 | `GET /api/device?ip=<ip>` | One device |
-| `GET /api/stats` | Totals: how many devices, how many online, counts per group |
+| `GET /api/stats` | Totals: how many devices, how many online, how many unexpected or missing, counts per group |
 | `GET /api/networks` | The networks that would be scanned, with your own `name` for each one you named |
 | `GET /api/status` | That the server is running, the current time, and the port, bind address and `enable_api` setting it was started with |
 | `GET /api/groups` | The group list and how many devices are in each |
 | `GET /api/snapshots` | Saved snapshots |
 | `GET /api/snapshots/compare?from=<id>&to=<id\|current>` | What changed between two points in time |
 | `GET /api/report` | The whole network as a self-contained HTML file |
+| `GET /api/update` | Whether the update check is on, and the newer version if it found one. Asking this never contacts GitHub |
 | `GET /api/backup` | Everything, as one JSON file (with the API token, webhook URLs are left out, since they can hold secrets) |
 | `GET /api/scan/progress` | Progress of a scan that is running |
 | `GET /api/settings` | Current effective settings |
-| `GET /api/webhooks` | Notification webhooks, with URLs masked to their host, and the last delivery result of each |
+| `GET /api/webhooks` | Notification webhooks, with URLs masked to their host, the last delivery result of each, and the message `language` |
 
 ### Writing
 
@@ -446,7 +466,14 @@ login, so a token is no use for sharing a dashboard link.
 |---|---|
 | `POST /api/scan/start?network=<cidr>` | Start a scan of one network, or `all` |
 | `POST /api/scan/cancel` | Stop the scan in progress |
-| `POST /api/device` | Update a device's `label`, `custom_hostname`, `custom_vendor`, `group`, `location`, `notes`, `type` or `expected`. An empty `custom_hostname` goes back to the scanned name, and an empty `custom_vendor` to the detected vendor |
+| `POST /api/device` | Update a device's `label`, `custom_hostname`, `custom_vendor`, `group`, `location`, `notes`, `type`, `expected` or `reserved`. An empty `custom_hostname` goes back to the scanned name, and an empty `custom_vendor` to the detected vendor |
+| `GET /api/device/history?ip=` | When a device came online and went offline, newest first. A device counts as offline after an hour without being seen |
+| `POST /api/settings/history` | How many days of that history to keep. Body `{"days": 90}`, from 0 (off) to 365, or `null` for the default of 30. `GET` returns it |
+| `POST /api/settings/mac-format` | How MAC addresses are written on screen. Body `{"format": "hyphen"}`: `colon`, `hyphen`, `dot4` or `hyphen4`. The API and exports always use colons. `GET` returns it |
+| `POST /api/device/wake` | Send a Wake-on-LAN packet to a device in the list. Body `{"ip": "192.168.1.20"}`. A device never answers one, so success means it was sent. `answering` is true when the device was already on |
+| `POST /api/device/check` | Ask a device in the list whether it is on right now. Body `{"ip": "192.168.1.20"}`. Replies with `answering`, after 3 seconds at most |
+| `POST /api/footer` | Set your own line in the page footer. Body `{"text": "Questions? Ask Sam", "visible": true}`, either or both. `GET` returns it |
+| `POST /api/update` | Turn the update check on or off. Body `{"enabled": true}`; turning it on asks GitHub once straight away |
 | `POST /api/networks/name` | Give a network your own name. Body `{"cidr": "192.168.0.0/24", "name": "Home Network"}`; an empty `name` goes back to the automatic one |
 | `POST /api/devices/mark-expected` | Mark everything currently present as expected. Body `{"expected": true}`, or `false` to clear the flag from every device |
 | `POST /api/groups` | Create, rename or delete a group |
@@ -454,12 +481,28 @@ login, so a token is no use for sharing a dashboard link.
 | `POST /api/snapshots` | Save a snapshot. `DELETE` removes one |
 | `POST /api/backup/restore` | Restore from a backup file |
 | `POST /api/token` | Create a token. `DELETE` revokes it |
-| `POST /api/webhooks` | Add, update or delete a webhook. Takes `action` (`add`, `update`, `delete`), `id`, and `url`, `name`, `events`, `enabled` as needed |
+| `POST /api/webhooks` | Add, update or delete a webhook. Takes `action` (`add`, `update`, `delete`), `id`, and `url`, `name`, `events`, `enabled` as needed. The action `language` with a `language` code sets the language of the messages |
 | `POST /api/webhooks/test` | Send a test message to the webhook with this `id` and return the result |
 
-Settings have their own endpoints: `scan/interval`, `scan/continuous`,
+Settings have their own endpoints: `scan/interval`, `scan/time-limit`, `scan/continuous`,
 `scan/service-detection`, `scan/networks`, `tailscale/connect` and
 `tailscale/disconnect`.
+
+### Prometheus
+
+`/metrics` has the dashboard's numbers in the Prometheus text format: devices in
+total, online, offline, unexpected and missing, devices per group, and when each
+network was last scanned and how long that took. It names your groups and
+networks, but no devices. If you have set a password, it needs an API token:
+
+```yaml
+scrape_configs:
+  - job_name: lan-orangutan
+    authorization:
+      credentials: lano_your-token-here
+    static_configs:
+      - targets: ["192.168.1.10:291"]
+```
 
 ### Example
 
@@ -481,13 +524,15 @@ curl -s -X POST -H "Authorization: Bearer $ORANGUTAN_TOKEN" \
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
-In practice: LAN Orangutan sends nothing anywhere on its own. There is no telemetry, no update check and no account. The only outbound messages are notifications to webhook addresses you add yourself. Scanning stays on the networks you choose.
+In practice: LAN Orangutan sends nothing anywhere on its own. There is no telemetry and no account. The only outbound messages are the ones you turn on: notifications to webhook addresses you add yourself, and the update check.
+
+The update check is off unless you turn it on, in Settings or with `orangutan settings set update_check yes`. When on, it asks GitHub's public releases page for the latest version number once a day, and shows a small notice when there is a newer one. It sends nothing about your network, your devices or the version you run. GitHub sees your IP address, as any website does. `orangutan version --check` asks just once. Scanning stays on the networks you choose.
 
 ## Code signing policy
 
 Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
-Signing is set up but has not started yet: releases up to and including 4.0.2 are not signed. It starts with the first release after SignPath issues the project's release certificate.
+Signing is set up but has not started yet: releases up to and including 4.1.0 are not signed. It starts with the first release after SignPath issues the project's release certificate.
 
 From then on, the Windows program (`orangutan-windows-amd64.exe`) is signed. It is built from this repository's source by GitHub Actions on every release, and only that build is signed: nothing built elsewhere, and no third-party program.
 
@@ -609,9 +654,9 @@ So if you can make it better, please do. Found a bug, hit a problem, or have an 
 
 LAN Orangutan is shaped by the people who use it. Nearly everything in recent releases started as somebody opening an issue or a discussion, and several of them went back and forth with us until the fix was right.
 
-Thank you to [@Bluesguy1984](https://github.com/Bluesguy1984), [@chraso](https://github.com/chraso), [@corasaniti](https://github.com/corasaniti), [@dao55](https://github.com/dao55), [@dax29](https://github.com/dax29), [@dbm26](https://github.com/dbm26), [@dcchillin46](https://github.com/dcchillin46), [@devra1](https://github.com/devra1), [@Extra-Citron-7630](https://github.com/Extra-Citron-7630), [@forke24x7](https://github.com/forke24x7), [@gaborb92](https://github.com/gaborb92), [@GrafDogi](https://github.com/GrafDogi), [@ivrlx](https://github.com/ivrlx), [@JanusHoi](https://github.com/JanusHoi), [@KevinESchreiber](https://github.com/KevinESchreiber), [@kognor1982](https://github.com/kognor1982), [@LalaDK](https://github.com/LalaDK), [@Louai199](https://github.com/Louai199), [@luciancelmare](https://github.com/luciancelmare), [@ludwikus-glitch](https://github.com/ludwikus-glitch), [@maurognx](https://github.com/maurognx), [@msanaullahsahar](https://github.com/msanaullahsahar), [@Rirmach](https://github.com/Rirmach), [@sbrl](https://github.com/sbrl), [@technoplayer](https://github.com/technoplayer), [@tolga-balci](https://github.com/tolga-balci), [@wmgordon3](https://github.com/wmgordon3), [@y90ziv](https://github.com/y90ziv) and [@Yusufbek10](https://github.com/Yusufbek10).
+Thank you to [@Bluesguy1984](https://github.com/Bluesguy1984), [@chraso](https://github.com/chraso), [@corasaniti](https://github.com/corasaniti), [@dao55](https://github.com/dao55), [@dax29](https://github.com/dax29), [@dbm26](https://github.com/dbm26), [@dcchillin46](https://github.com/dcchillin46), [@devra1](https://github.com/devra1), [@Extra-Citron-7630](https://github.com/Extra-Citron-7630), [@forke24x7](https://github.com/forke24x7), [@gaborb92](https://github.com/gaborb92), [@GrafDogi](https://github.com/GrafDogi), [@ivrlx](https://github.com/ivrlx), [@JanusHoi](https://github.com/JanusHoi), [@KevinESchreiber](https://github.com/KevinESchreiber), [@kognor1982](https://github.com/kognor1982), [@LalaDK](https://github.com/LalaDK), [@Louai199](https://github.com/Louai199), [@luciancelmare](https://github.com/luciancelmare), [@ludwikus-glitch](https://github.com/ludwikus-glitch), [@maurognx](https://github.com/maurognx), [@msanaullahsahar](https://github.com/msanaullahsahar), [@Rirmach](https://github.com/Rirmach), [@robalx](https://github.com/robalx), [@sbrl](https://github.com/sbrl), [@technoplayer](https://github.com/technoplayer), [@tolga-balci](https://github.com/tolga-balci), [@wmgordon3](https://github.com/wmgordon3), [@y90ziv](https://github.com/y90ziv) and [@Yusufbek10](https://github.com/Yusufbek10).
 
-For code contributions, thank you to [@gdtools](https://github.com/gdtools), [@Branson404](https://github.com/Branson404), [@chrisfinazzo](https://github.com/chrisfinazzo), [@katsugtgz](https://github.com/katsugtgz), [@dajiaohuang](https://github.com/dajiaohuang) and [@AdamMagued](https://github.com/AdamMagued).
+For code contributions, thank you to [@Claniel](https://github.com/Claniel), [@gdtools](https://github.com/gdtools), [@Branson404](https://github.com/Branson404), [@chrisfinazzo](https://github.com/chrisfinazzo), [@katsugtgz](https://github.com/katsugtgz), [@dajiaohuang](https://github.com/dajiaohuang) and [@AdamMagued](https://github.com/AdamMagued).
 
 ## License
 

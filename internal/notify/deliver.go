@@ -22,6 +22,8 @@ import (
 type Store interface {
 	GetDevices() map[string]*types.Device
 	GetWebhooks() []types.Webhook
+	// NotifyLanguage is the language to write messages in.
+	NotifyLanguage() string
 	RecordWebhookResult(id string, result types.WebhookResult) error
 	// AdvanceMissingCheck records now as the time of the latest missing check
 	// and returns the previous one (zero if there was none).
@@ -204,8 +206,9 @@ func forWebhook(hook types.Webhook, changes []Change) []Change {
 // wrong, and retrying each remaining message would only hold up the queue.
 // The last outcome is recorded either way so the UI can show it.
 func (n *Notifier) deliverBatch(store Store, hook types.Webhook, batch []Change) {
+	lang := store.NotifyLanguage()
 	for _, c := range batch {
-		res := n.Send(context.Background(), hook.URL, NewPayload(c), n.attempts)
+		res := n.Send(context.Background(), hook.URL, NewPayload(lang, c), n.attempts)
 		res.Event = c.Event
 		_ = store.RecordWebhookResult(hook.ID, res)
 		if !res.Success {
@@ -217,7 +220,7 @@ func (n *Notifier) deliverBatch(store Store, hook types.Webhook, batch []Change)
 // SendTest posts a test message to a webhook once, without retries, and
 // records the outcome. It runs synchronously so the caller can show the result.
 func (n *Notifier) SendTest(ctx context.Context, store Store, hook types.Webhook) types.WebhookResult {
-	res := n.Send(ctx, hook.URL, TestPayload(time.Now()), 1)
+	res := n.Send(ctx, hook.URL, TestPayload(store.NotifyLanguage(), time.Now()), 1)
 	res.Event = EventTest
 	_ = store.RecordWebhookResult(hook.ID, res)
 	return res

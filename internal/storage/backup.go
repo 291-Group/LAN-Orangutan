@@ -89,6 +89,8 @@ func (s *Storage) ImportBackup(b types.Backup) error {
 	} else {
 		s.devices = make(map[string]*types.Device)
 	}
+	// A backup made by an older version can hold types that version got wrong.
+	s.clearPartialVendorGuessesLocked()
 	if b.State != nil {
 		s.state = b.State
 	} else {

@@ -231,7 +231,7 @@ func (a *Authenticator) Middleware(next http.Handler) http.Handler {
 // reject turns away an unauthenticated request: JSON for the API, a redirect
 // for anything a browser is displaying.
 func (a *Authenticator) reject(w http.ResponseWriter, r *http.Request, redirectTo, reason string) {
-	if strings.HasPrefix(r.URL.Path, "/api/") {
+	if forPrograms(r) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
 		json.NewEncoder(w).Encode(map[string]any{
@@ -249,7 +249,7 @@ func (a *Authenticator) reject(w http.ResponseWriter, r *http.Request, redirectT
 //
 // Two credentials for two kinds of caller. A browser logs in once and carries a
 // cookie; a script or an agent has nowhere to keep a cookie and presents a
-// token on every request instead. The token is only honoured on /api/ paths,
+// token on every request instead. The token is only honoured on /api/ and /metrics,
 // which apiTokenAuthenticated enforces.
 func (a *Authenticator) authenticated(r *http.Request) bool {
 	if a.apiTokenAuthenticated(r) {

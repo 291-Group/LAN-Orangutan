@@ -764,6 +764,10 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .theme-toggle .theme-ico
     border-color: color-mix(in srgb, var(--accent-secondary) 30%, transparent);
 }
 
+/* The notice that a newer version is out links to its release page. */
+.stat-chip-link,
+.stat-chip-link:hover { text-decoration: none; }
+
 /* Flagged / moved chips are clickable: they filter the device list to just
    those devices, so the number is not a dead end. */
 .stat-chip-filter {
@@ -786,6 +790,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .theme-toggle .theme-ico
 
 /* The docked strip is click-through (pointer-events: none) so the header nav
    stays reachable, but the filter chips must still be clickable up there. */
+body.strip-docked .stat-strip .stat-chip-link,
 body.strip-docked .stat-strip .stat-chip-filter {
     pointer-events: auto;
 }
@@ -1186,7 +1191,8 @@ td[data-copy]:not([data-copy=""]) {
     text-overflow: ellipsis;
 }
 
-/* Column widths for the fixed layout (they sum to 100%). When the responsive
+/* Column widths for the fixed layout (they sum to 100% without Reserved, which
+   is only there once a device is marked). When the responsive
    rules further down hide a column, its share is redistributed across the
    rest, so the table always fills its panel exactly. */
 /* Status holds only a dot, but its HEADER is the word plus a sort arrow, and
@@ -1202,8 +1208,9 @@ td[data-copy]:not([data-copy=""]) {
 .table th:nth-child(7),  .table td:nth-child(7)  { width: 12%; }  /* Label (free text, the widest user-set value) */
 .table th:nth-child(8),  .table td:nth-child(8)  { width: 10%; }  /* Group (dropdown) */
 .table th:nth-child(9),  .table td:nth-child(9)  { width: 9%; }   /* Location (#47; its 9% came from Hostname, MAC and Vendor, in the order he gave) */
-.table th:nth-child(10), .table td:nth-child(10) { width: 10%; }  /* Last Seen (header "LAST SEEN" + arrow did not fit at 8%) */
-.table th:nth-child(11), .table td:nth-child(11) { width: 7%; }   /* Actions (two icons) */
+.table th:nth-child(10), .table td:nth-child(10) { width: 8%; }   /* Reserved (#76; a tick, so sized for the header) */
+.table th:nth-child(11), .table td:nth-child(11) { width: 10%; }  /* Last Seen (header "LAST SEEN" + arrow did not fit at 8%) */
+.table th:nth-child(12), .table td:nth-child(12) { width: 7%; }   /* Actions (two icons) */
 
 /* Single-line cells that should truncate rather than wrap. The group select
    fills its column so it never forces the row wider. */
@@ -1215,6 +1222,11 @@ td[data-copy]:not([data-copy=""]) {
    more specific than a lone class, so this qualifies with `.table td` to win
    and turns the ellipsis off, letting both buttons show. */
 .table td.actions-cell { white-space: nowrap; text-overflow: clip; overflow: visible; }
+/* The two buttons are a hair wider than the column on a medium screen, which
+   was enough to give the panel a scrollbar. They have padding of their own. */
+@media (min-width: 769px) {
+    .table td.actions-cell { padding-inline-start: 0.4rem; }
+}
 
 /* Keep the table inside its panel with no horizontal scroll: the two free-text
    columns truncate with an ellipsis rather than forcing the table wider. */
@@ -1255,8 +1267,9 @@ td[data-copy]:not([data-copy=""]) {
        and a clipped header is worse than a two-line one (#47 was exactly that
        complaint). They break between words only: a word split across lines
        ("ПРОИЗ-ВОДИ-ТЕЛЬ") reads as damage, so a single word too long for its
-       column is shrunk by initHeaderFit in app.js instead, and only allowed
-       to break (.th-break) once it is at the smallest readable size. Headers
+       column shrinks the row's text a little instead (initHeaderFit in
+       app.js), and is only allowed to break (.th-break) once it is at the
+       smallest readable size. Headers
        sit on the bottom line so a wrapped one does not push its neighbours'
        text up. */
     white-space: normal;
@@ -1267,7 +1280,8 @@ td[data-copy]:not([data-copy=""]) {
     line-height: 1.3;
     cursor: pointer;
     user-select: none;
-    transition: var(--transition);
+    /* Only the hover colour: initHeaderFit measures the row right after changing it. */
+    transition: background-color 0.2s ease;
 }
 
 /* Column resize grip (#47): a thin strip on the inline-end edge of each
@@ -1320,26 +1334,88 @@ td[data-copy]:not([data-copy=""]) {
     .col-grip { display: none; }
 }
 
-.table th.th-break {
-    overflow-wrap: anywhere;
+/* Columns the user has hidden (#47). The classes sit on the table, so rows that
+   an auto-refresh swaps in follow them too. The address and the actions always
+   stay. */
+.table.hide-status tr > :nth-child(1),
+.table.hide-hostname tr > :nth-child(3),
+.table.hide-type tr > :nth-child(4),
+.table.hide-mac tr > :nth-child(5),
+.table.hide-vendor tr > :nth-child(6),
+.table.hide-label tr > :nth-child(7),
+.table.hide-group tr > :nth-child(8),
+.table.hide-location tr > :nth-child(9),
+.table.hide-reserved tr > :nth-child(10),
+.table.no-reserved tr > :nth-child(10),
+.table.hide-lastseen tr > :nth-child(11) {
+    display: none;
 }
 
-/* Keep the sort arrow with the last word of its header. */
-.table th .sort-icon {
-    white-space: nowrap;
+.table th.th-break {
+    overflow-wrap: anywhere;
 }
 
 .table th:hover {
     background: var(--bg-secondary);
 }
 
+/* The arrow is drawn outside the text flow, over a space of a fixed size: the
+   three glyphs have different widths, and sorting must not move the headers. A
+   no-break space joins it to the last word, so it is never on its own line. */
 .table th .sort-icon {
     margin-inline-start: 0.3rem;
+    padding-inline-end: 0.8em;
+    white-space: nowrap;
     opacity: 0.5;
+}
+
+.table th .sort-icon::before {
+    content: "\00a0";
+}
+
+.table th .sort-icon::after {
+    content: "\2195";
+    position: absolute;
 }
 
 .table th.sorted .sort-icon {
     opacity: 1;
+}
+
+.table th.sorted .sort-icon::after {
+    content: "\2191";
+}
+
+.table th.sorted-desc .sort-icon::after {
+    content: "\2193";
+}
+
+/* A row short of room, set by initHeaderFit in app.js: less padding, and only the
+   sorted column shows its arrow, in the padding after its text, where it takes
+   no width. The padding there has to stay wide enough for it. */
+@media (min-width: 769px) {
+    .table.tight th,
+    .table.tight td { padding-inline: 0.35rem 0.55rem; }
+}
+
+.table.tight th .sort-icon {
+    display: none;
+}
+
+.table.tight th.sorted .sort-icon {
+    display: inline;
+    margin: 0;
+    padding: 0;
+}
+
+.table.tight th .sort-icon::before {
+    content: none;
+}
+
+.table.tight th .sort-icon::after {
+    margin-inline-start: 1px;
+    font-size: 0.85em;
+    line-height: 1.53;
 }
 
 .table tbody tr {
@@ -1876,6 +1952,48 @@ html.modal-open {
     max-width: 640px;
 }
 
+/* The last seen time opens the device's online history. It reads as text until
+   the pointer or the keyboard is on it, so the table stays calm. */
+.history-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline dotted transparent;
+    text-underline-offset: 3px;
+}
+.history-link:hover,
+.history-link:focus-visible {
+    color: var(--text-primary);
+    text-decoration-color: currentColor;
+}
+.history-device {
+    margin: 0 0 0.35rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+/* One grid for the whole list, so every column is as wide as its longest text
+   and the lines still line up. */
+#history-list {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    column-gap: 0.8rem;
+    margin-top: 0.8rem;
+}
+.history-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0.88rem;
+}
+.history-row:last-child { border-bottom: none; }
+.history-row > :last-child { text-align: end; color: var(--text-muted); }
+
 /* Snapshots modal: one row per saved snapshot, and a colour-coded diff. */
 .snapshot-row {
     display: flex;
@@ -1974,11 +2092,27 @@ html.modal-open {
     background: var(--bg-secondary);
 }
 
+/* Sits at the start of the footer, away from Cancel and Save. */
+.modal-footer-start {
+    margin-inline-end: auto;
+}
+
+.modal-footer-start[hidden] {
+    display: none;
+}
+
+/* On a phone three buttons do not fit side by side, so it gets its own row. */
+@media (max-width: 480px) {
+    .modal-footer { flex-wrap: wrap; }
+    .modal-footer-start { flex-basis: 100%; justify-content: center; margin-inline-end: 0; }
+}
+
 /* Toast */
 .toast {
     position: fixed;
     bottom: 2rem;
     inset-inline-end: 2rem;
+    max-width: min(30rem, calc(100vw - 4rem)); /* longer messages wrap */
     padding: 1rem 1.5rem;
     background: var(--text-primary);
     color: var(--bg-primary);
@@ -2218,6 +2352,42 @@ html.modal-open {
     background: var(--bg-secondary);
 }
 
+.column-option {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding-block: 0.45rem;
+    white-space: nowrap;
+}
+
+.column-option[hidden] { display: none; }
+.column-option:first-child { padding-top: 0.75rem; }
+
+.column-reset {
+    width: 100%;
+    border: 0;
+    border-top: 1px solid var(--border-color);
+    margin-top: 0.3rem;
+    background: none;
+    font-family: inherit;
+    text-align: start;
+    white-space: nowrap;
+}
+
+.column-reset:disabled {
+    color: var(--text-muted);
+    cursor: default;
+}
+
+.btn-icon-only {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    height: 100%;
+    padding-inline: 0.8rem;
+}
+
 /* Footer */
 .footer {
     text-align: center;
@@ -2226,6 +2396,29 @@ html.modal-open {
     font-size: 0.9rem;
     border-top: 1px solid var(--border-color);
     margin-top: 2rem;
+}
+
+/* The user's own line, above ours. */
+.footer-custom {
+    margin-bottom: 0.6rem;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.footer-shortcuts {
+    margin-top: 0.5rem;
+    font-size: 0.8rem;
+}
+
+/* Phones and tablets have no keys to press. */
+@media (hover: none) and (pointer: coarse) {
+    .footer-shortcuts { display: none; }
+}
+
+/* On a narrow screen the footer's lines reach the back-to-top button in the
+   corner, so they end above it. */
+@media (max-width: 768px) {
+    .footer { padding-bottom: 6rem; }
 }
 
 /* Keyboard Hint */
@@ -2347,7 +2540,7 @@ html.modal-open {
        give the search field its own full-width row above them. */
     .section-actions { gap: 0.5rem; }
     .search-input { flex-basis: 100%; }
-    .toast { left: 1rem; right: 1rem; bottom: 1rem; }
+    .toast { left: 1rem; right: 1rem; bottom: 1rem; max-width: none; }
 
     /* A ten-column table cannot be read on a phone, so each device becomes its
        own card: the header row is dropped and every cell shows its field name

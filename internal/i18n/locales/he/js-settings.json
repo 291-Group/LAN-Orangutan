@@ -1,6 +1,9 @@
 {
   "settings.saved": "נשמר",
   "settings.couldNotSave": "לא ניתן היה לשמור",
+  "settings.update.available": "גרסה {version} זמינה",
+  "settings.update.none": "מותקנת הגרסה האחרונה ({version}).",
+  "settings.update.failed": "לא ניתן להתחבר ל-GitHub. יתבצע ניסיון נוסף מאוחר יותר.",
   "settings.enterNumber": "הזינו מספר",
   "settings.noneYet": "עדיין אין.",
   "settings.removeCidr": "הסרת ⁦{cidr}⁩",

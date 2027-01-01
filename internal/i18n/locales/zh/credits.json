@@ -8,6 +8,7 @@
   "forHomebrewDocs": "更新安装指南，改用官方 Homebrew（#64）",
   "forCsvOrder": "CSV 导出按 IP 地址排序（#68）",
   "forPlainHTTP": "修复通过普通 HTTP 无法登录的问题（#73）",
+  "forVendorNames": "根据厂商名称更准确地判断设备类型（#77）",
   "community": "想法、反馈与测试",
   "builtWith": "构建基于",
   "builtGo": "编程语言与标准库",

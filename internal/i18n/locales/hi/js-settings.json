@@ -1,6 +1,9 @@
 {
   "settings.saved": "सहेजा गया",
   "settings.couldNotSave": "सहेजा नहीं जा सका",
+  "settings.update.available": "संस्करण {version} उपलब्ध है",
+  "settings.update.none": "आपके पास नवीनतम संस्करण ({version}) है।",
+  "settings.update.failed": "GitHub से संपर्क नहीं हो सका। बाद में फिर कोशिश की जाएगी।",
   "settings.enterNumber": "कोई संख्या दर्ज करें",
   "settings.noneYet": "अभी कोई नहीं।",
   "settings.removeCidr": "{cidr} हटाएँ",

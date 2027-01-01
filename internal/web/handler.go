@@ -20,6 +20,7 @@ import (
 	"github.com/291-Group/LAN-Orangutan/internal/storage"
 	"github.com/291-Group/LAN-Orangutan/internal/types"
 	"github.com/291-Group/LAN-Orangutan/internal/uerr"
+	"github.com/291-Group/LAN-Orangutan/internal/update"
 )
 
 //go:embed static/*
@@ -119,6 +120,23 @@ type PageData struct {
 	// address, which some devices change, so a label may not follow them.
 	Private int
 
+	// HasReserved is whether any device is marked as having a reserved IP. The
+	// column for it stays out of the table until one is.
+	HasReserved bool
+
+	// HistoryOn is whether online history is kept, and so worth offering.
+	HistoryOn bool
+
+	// MACFormats are the ways to write a MAC address, for the Settings page.
+	MACFormats []types.MACFormat
+
+	// FooterText is the user's own footer line, or "".
+	FooterText string
+
+	// Update is a newer release the opt-in check found, or "".
+	Update     string
+	UpdatePage string
+
 	// ContinuousScan reports whether the server re-scans on its own. When true
 	// the dashboard shows a "live" cue so the last-scan time does not read as
 	// stale data when it is actually being kept current.
@@ -128,8 +146,10 @@ type PageData struct {
 // DeviceView is a device with computed display properties
 type DeviceView struct {
 	*types.Device
-	Status       string
-	StatusClass  string
+	Status      string
+	StatusClass string
+	// MACText is the MAC address in the format the user chose.
+	MACText      string
 	TimeAgo      string
 	LastSeenUnix int64
 
@@ -490,9 +510,12 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 	// Get devices
 	devices := h.store.GetDevices()
 
+	macFormat := h.store.MACFormat()
+
 	// Convert to view models
 	var deviceViews []*DeviceView
-	var flagged, moved, unexpected, missing, private int
+	var flagged, moved, private int
+	var reserved bool
 
 	for _, d := range devices {
 		if len(d.Risks) > 0 {
@@ -501,15 +524,10 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 		if len(d.AddressHistory) > 0 {
 			moved++
 		}
-		if d.IsOnline() && !d.Expected {
-			unexpected++
-		}
-		if d.Expected && !d.IsOnline() {
-			missing++
-		}
 		if d.HasPrivateMAC() {
 			private++
 		}
+		reserved = reserved || d.Reserved
 		// Devices recorded by an older version have no vendor stored, so look it
 		// up now rather than showing "Unknown" until a rescan.
 		detectedVendor := displayVendor(scanner.ResolveVendor(d.Vendor, d.MAC))
@@ -524,6 +542,7 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 			LastSeenUnix:   d.LastSeen.Unix(),
 			Vendor:         resolvedVendor,
 			DetectedVendor: detectedVendor,
+			MACText:        types.FormatMAC(d.MAC, macFormat),
 			Type:           d.Type,
 		}
 		// Backfill a type for records that predate classification, from the same
@@ -572,6 +591,11 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 	// Get stats
 	stats := h.store.GetStats()
 
+	var newer string
+	if latest, _ := h.store.LatestVersion(); h.store.UpdateCheckEnabled() && update.Newer(latest, h.version) {
+		newer = latest
+	}
+
 	data := PageData{
 		Title:          "LAN Orangutan",
 		Theme:          h.cfg.UI.Theme,
@@ -585,9 +609,14 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 		AuthEnabled:    h.auth.Enabled(),
 		Flagged:        flagged,
 		Moved:          moved,
-		Unexpected:     unexpected,
-		Missing:        missing,
+		Unexpected:     stats.Unexpected,
+		Missing:        stats.Missing,
 		Private:        private,
+		HasReserved:    reserved,
+		HistoryOn:      h.store.HistoryDays() > 0,
+		FooterText:     h.store.VisibleFooter(),
+		Update:         newer,
+		UpdatePage:     update.Page(newer),
 		Version:        h.version,
 		ContinuousScan: h.store.ContinuousScanEnabled(h.cfg.Scanning.ContinuousScan),
 	}
@@ -602,7 +631,7 @@ func (h *Handler) handleIndex(w http.ResponseWriter, r *http.Request) {
 	if lastScan := h.store.GetMostRecentScan(); !lastScan.IsZero() {
 		data.LastScanAgo = timeAgo(data.Lang, lastScan)
 		if data.Lang == i18n.Default {
-			data.LastScanAt = lastScan.Format("Jan 2, 2006 at 3:04 PM")
+			data.LastScanAt = lastScan.Format("2 Jan 2006 at 3:04 pm")
 		} else {
 			data.LastScanAt = lastScan.Format("2006-01-02 15:04")
 		}
@@ -635,6 +664,8 @@ func (h *Handler) handleSettings(w http.ResponseWriter, r *http.Request) {
 		Stats:          stats,
 		AuthEnabled:    h.auth.Enabled(),
 		TokenAccessOff: !h.auth.TokenAccessEnabled(),
+		MACFormats:     types.MACFormats,
+		FooterText:     h.store.VisibleFooter(),
 	}
 	withLang(r, &data)
 
@@ -669,7 +700,7 @@ func timeAgo(lang string, t time.Time) string {
 		// Month names would need translating too; a numeric date reads the
 		// same everywhere.
 		if lang == i18n.Default {
-			return t.Format("Jan 2, 2006")
+			return t.Format("2 Jan 2006")
 		}
 		return t.Format("2006-01-02")
 	}

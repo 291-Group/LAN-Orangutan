@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/291-Group/LAN-Orangutan/internal/i18n"
 	"github.com/291-Group/LAN-Orangutan/internal/notify"
 	"github.com/291-Group/LAN-Orangutan/internal/storage"
 	"github.com/291-Group/LAN-Orangutan/internal/types"
@@ -172,6 +173,41 @@ explicit, but it still gets no real events until it is enabled.`,
 	},
 }
 
+var webhookLanguageCmd = &cobra.Command{
+	Use:   "language [code]",
+	Short: "Show or change the language messages are sent in",
+	Long: `Show or change the language of the messages sent to every webhook. English is
+the default. Only the sentence is translated; the event names and device fields
+in the JSON stay the same.`,
+	Example: `  orangutan webhook language
+  orangutan webhook language fr`,
+	Args: cobra.MaximumNArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		store, err := openStore()
+		if err != nil {
+			return err
+		}
+		if len(args) == 1 {
+			if err := store.SetNotifyLanguage(args[0]); err != nil {
+				return fmt.Errorf("%w (one of %s)", err, languageCodes())
+			}
+			fmt.Printf("Messages are now sent in %s\n", i18n.Get(store.NotifyLanguage()).English)
+			return nil
+		}
+		fmt.Printf("Messages are sent in %s\n", i18n.Get(store.NotifyLanguage()).English)
+		fmt.Printf("Available: %s\n", languageCodes())
+		return nil
+	},
+}
+
+func languageCodes() string {
+	codes := make([]string, len(i18n.Languages))
+	for i, l := range i18n.Languages {
+		codes[i] = l.ID
+	}
+	return strings.Join(codes, ", ")
+}
+
 func init() {
 	const eventsHelp = `comma-separated events to send: new, unexpected, missing, moved (the "device.new" form is accepted too)`
 	webhookAddCmd.Flags().StringVar(&webhookName, "name", "", "a name to show in the list")
@@ -182,7 +218,7 @@ func init() {
 	for _, c := range []*cobra.Command{webhookCmd, webhookListCmd} {
 		c.Flags().StringVar(&webhookFormat, "format", "table", "Output format (table, json)")
 	}
-	webhookCmd.AddCommand(webhookListCmd, webhookAddCmd, webhookSetCmd, webhookDeleteCmd, webhookEnableCmd, webhookDisableCmd, webhookTestCmd)
+	webhookCmd.AddCommand(webhookListCmd, webhookAddCmd, webhookSetCmd, webhookDeleteCmd, webhookEnableCmd, webhookDisableCmd, webhookTestCmd, webhookLanguageCmd)
 }
 
 // webhookJSON is a webhook as GET /api/webhooks returns it, with the URL
@@ -217,6 +253,7 @@ func runWebhookList(cmd *cobra.Command, args []string) error {
 		return printJSON(map[string]any{
 			"webhooks": views,
 			"events":   notify.AllEvents,
+			"language": store.NotifyLanguage(),
 		})
 	}
 	if len(hooks) == 0 {

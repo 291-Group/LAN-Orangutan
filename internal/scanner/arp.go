@@ -66,11 +66,11 @@ func readARPTable(ctx context.Context) []types.Device {
 		}
 		return parseARPBSD(string(out))
 	case "darwin":
-		out, err := runNeighCommand(ctx, "arp", "-an")
+		out, err := runNeighCommand(ctx, "arp", "-anl")
 		if err != nil {
 			return nil
 		}
-		return parseARPBSD(string(out))
+		return parseARPReach(string(out), systemMACs())
 	case "windows":
 		out, err := runNeighCommand(ctx, "arp", "-a")
 		if err != nil {
@@ -137,6 +137,67 @@ func parseARPBSD(output string) []types.Device {
 		}
 	}
 	return devices
+}
+
+// parseARPReach parses macOS `arp -anl`. A line reads
+// "192.168.1.5  0:11:22:33:44:55 1m10s  45s  en0  1", where the two times are
+// how much longer the device counts as reachable, by packets out and in.
+//
+// Plain `arp -an` lists a device for up to 20 minutes after it left and says
+// nothing about it. Here both times then read "expired", and such an entry is
+// skipped. "(none)" marks an entry the system made up itself, for a broadcast
+// address or one of this machine's own; own, by address, supplies the latter.
+func parseARPReach(output string, own map[string]string) []types.Device {
+	if !strings.HasPrefix(output, "Neighbor") {
+		return parseARPBSD(output)
+	}
+	var devices []types.Device
+	for _, line := range strings.Split(output, "\n") {
+		f := strings.Fields(line)
+		if len(f) < 4 {
+			continue
+		}
+		mac := f[1]
+		if !arpTimeLeft(f[2]) && !arpTimeLeft(f[3]) {
+			if mac = own[f[0]]; mac == "" {
+				continue
+			}
+		}
+		if d, ok := arpEntry(f[0], mac); ok {
+			devices = append(devices, d)
+		}
+	}
+	return devices
+}
+
+// arpTimeLeft reports whether a time in `arp -anl` is one, such as "1m10s".
+func arpTimeLeft(s string) bool {
+	return s != "" && s[0] >= '0' && s[0] <= '9'
+}
+
+// systemMACs lists the hardware address behind each IPv4 address of this
+// machine.
+func systemMACs() map[string]string {
+	macs := map[string]string{}
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return macs
+	}
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || len(iface.HardwareAddr) == 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, a := range addrs {
+			if ipNet, ok := a.(*net.IPNet); ok && ipNet.IP.To4() != nil {
+				macs[ipNet.IP.String()] = iface.HardwareAddr.String()
+			}
+		}
+	}
+	return macs
 }
 
 // parseARPWindows parses Windows `arp -a`. Entries are indented under a

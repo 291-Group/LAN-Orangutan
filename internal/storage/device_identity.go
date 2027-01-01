@@ -78,6 +78,7 @@ func carryIdentity(d, old *types.Device, oldIP string, now time.Time) {
 	d.CustomVendor = old.CustomVendor
 	d.Location = old.Location
 	d.Expected = old.Expected
+	d.Reserved = old.Reserved
 	d.FirstSeen = old.FirstSeen
 	if old.CustomType || d.Type == "" {
 		d.Type = old.Type
@@ -96,7 +97,7 @@ func carryIdentity(d, old *types.Device, oldIP string, now time.Time) {
 // that dropping either loses nothing.
 func sameUserData(a, b *types.Device) bool {
 	return a.Label == b.Label && a.Notes == b.Notes && a.Group == b.Group &&
-		a.Expected == b.Expected && a.CustomHostname == b.CustomHostname &&
+		a.Expected == b.Expected && a.Reserved == b.Reserved && a.CustomHostname == b.CustomHostname &&
 		a.CustomVendor == b.CustomVendor && a.Location == b.Location &&
 		a.CustomType == b.CustomType && (!a.CustomType || a.Type == b.Type)
 }
@@ -128,6 +129,7 @@ func (s *Storage) absorbDuplicateLocked(keep *types.Device, staleIP string, stal
 		keep.FirstSeen = stale.FirstSeen
 	}
 	keep.AddressHistory = appendAddressChange(keep.AddressHistory, staleIP, stale.LastSeen)
+	joinOnline(keep, stale)
 	delete(s.devices, staleIP)
 	return true
 }
@@ -241,7 +243,7 @@ func (s *Storage) mergeDiscoveredLocked(discovered []types.Device, now time.Time
 			}
 			existing.WebUI = d.WebUI
 			existing.Risks = d.Risks
-			existing.LastSeen = now
+			s.sightedLocked(existing, now)
 			continue
 		}
 
@@ -251,6 +253,7 @@ func (s *Storage) mergeDiscoveredLocked(discovered []types.Device, now time.Time
 			if old, ok := lifted[key]; ok {
 				delete(lifted, key)
 				carryIdentity(&dev, old, old.IP, now)
+				carryOnline(&dev, old)
 				s.storeNewLocked(&dev, now)
 				continue
 			}
@@ -323,9 +326,11 @@ func (s *Storage) placeNewLocked(d *types.Device, now time.Time, seen map[string
 	if matchByMAC && d.MAC != "" {
 		if oldIP, old := s.findByMACLocked(d.MAC, d.IP, seen); old != nil {
 			carryIdentity(d, old, oldIP, now)
+			carryOnline(d, old)
 			delete(s.devices, oldIP)
 		} else if away := s.unparkLocked(d.MAC, isIPv4(d.IP)); away != nil {
 			carryIdentity(d, away, away.IP, now)
+			carryOnline(d, away)
 			unparked = true
 		}
 	}
@@ -337,7 +342,7 @@ func (s *Storage) storeNewLocked(d *types.Device, now time.Time) {
 	if d.FirstSeen.IsZero() {
 		d.FirstSeen = now
 	}
-	d.LastSeen = now
+	s.sightedLocked(d, now)
 	s.devices[d.IP] = d
 }
 

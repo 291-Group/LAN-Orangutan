@@ -1,6 +1,9 @@
 {
   "settings.saved": "Збережено",
   "settings.couldNotSave": "Не вдалося зберегти",
+  "settings.update.available": "Доступна версія {version}",
+  "settings.update.none": "У вас остання версія ({version}).",
+  "settings.update.failed": "Не вдалося зв'язатися з GitHub. Спроба повториться пізніше.",
   "settings.enterNumber": "Введіть число",
   "settings.noneYet": "Поки що немає.",
   "settings.removeCidr": "Вилучити {cidr}",

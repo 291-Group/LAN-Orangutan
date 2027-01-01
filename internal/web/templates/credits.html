@@ -69,6 +69,7 @@
     </main>
 
     <footer class="footer">
+        <p class="footer-custom" dir="auto"{{if not .FooterText}} hidden{{end}}>{{.FooterText}}</p>
         <p>{{th $.Lang "common.byOrg" "org" (raw `<a href="https://291group.com" target="_blank" rel="noreferrer noopener">291 Group</a>`)}}</p>
     </footer>
 

@@ -817,7 +817,10 @@ jobs:
             dist/*.json
             dist/PKGBUILD
             dist/SHA256SUMS.txt
-          generate_release_notes: true
+          # The notes are written by hand when the release is published. Having
+          # them generated here replaced those with a bare list of pull requests
+          # (v4.0.1 and v4.0.2).
+          generate_release_notes: false
           draft: false
           # A tag with a hyphen (v3.4.2-beta.1) is a pre-release. Without this
           # it would publish as a normal release and GitHub would mark it

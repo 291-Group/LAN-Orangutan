@@ -8,6 +8,7 @@
   "forHomebrewDocs": "公式 Homebrew 向けにインストールガイドを更新 (#64)",
   "forCsvOrder": "CSV エクスポートのデバイスを IP アドレス順に並べ替え (#68)",
   "forPlainHTTP": "暗号化なしの HTTP でサインインできない問題の修正 (#73)",
+  "forVendorNames": "メーカー名によるデバイスの種類の判定を改善 (#77)",
   "community": "アイデア、報告、テスト",
   "builtWith": "使用技術",
   "builtGo": "言語と標準ライブラリ",

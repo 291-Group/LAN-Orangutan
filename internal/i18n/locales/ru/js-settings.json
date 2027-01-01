@@ -1,6 +1,9 @@
 {
   "settings.saved": "Сохранено",
   "settings.couldNotSave": "Не удалось сохранить",
+  "settings.update.available": "Доступна версия {version}",
+  "settings.update.none": "У вас последняя версия ({version}).",
+  "settings.update.failed": "Не удалось связаться с GitHub. Попытка повторится позже.",
   "settings.enterNumber": "Введите число",
   "settings.noneYet": "Пока нет.",
   "settings.removeCidr": "Удалить {cidr}",

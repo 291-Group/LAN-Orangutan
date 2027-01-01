@@ -8,6 +8,7 @@
   "forHomebrewDocs": "Updating the install guide for official Homebrew (#64)",
   "forCsvOrder": "Sorting the CSV export by IP address (#68)",
   "forPlainHTTP": "Fixing sign in over plain HTTP (#73)",
+  "forVendorNames": "More accurate device types from vendor names (#77)",
   "community": "Ideas, reports and testing",
   "builtWith": "Built with",
   "builtGo": "The language and standard library",

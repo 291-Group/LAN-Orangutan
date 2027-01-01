@@ -1,6 +1,9 @@
 {
   "settings.saved": "تم الحفظ",
   "settings.couldNotSave": "تعذّر الحفظ",
+  "settings.update.available": "الإصدار {version} متاح",
+  "settings.update.none": "لديك أحدث إصدار ({version}).",
+  "settings.update.failed": "تعذر الوصول إلى GitHub. ستُعاد المحاولة لاحقًا.",
   "settings.enterNumber": "أدخل رقمًا",
   "settings.noneYet": "لا شيء بعد.",
   "settings.removeCidr": "إزالة ⁦{cidr}⁩",

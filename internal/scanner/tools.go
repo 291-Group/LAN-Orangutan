@@ -1,6 +1,7 @@
 package scanner
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -14,6 +15,22 @@ import (
 // to one that was found and then failed to run. The two need different advice,
 // so callers distinguish them with errors.Is.
 var ErrNmapNotFound = errors.New("nmap not found")
+
+// errNmapCrashed reports that nmap was running and died, as opposed to ending
+// with an error of its own. Running it as root does not help with that.
+var errNmapCrashed = errors.New("nmap crashed")
+
+// crashed reports whether err is a program that was killed or crashed. Unix
+// says so with a signal, which Go shows as exit code -1; Windows with an exit
+// code from 0xC0000000 up, such as 0xC0000005 for an access violation.
+func crashed(err error) bool {
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) {
+		return false
+	}
+	code := exit.ExitCode()
+	return code == -1 || uint32(code) >= 0xC0000000
+}
 
 // ArpScanAvailable reports whether arp-scan can exist on this platform at all.
 //
@@ -81,6 +98,10 @@ func nmapFallbackPaths() []string {
 // actually want, so its error leads, arp-scan's is appended only where arp-scan
 // is a real option, and a platform-specific hint says what to do about it.
 func ScanFailureMessage(nmapErr, arpErr error) string {
+	if errors.Is(nmapErr, context.DeadlineExceeded) {
+		return "the scan ran out of time before it finished. Raise the scan time limit in Settings " +
+			"(or with \"orangutan settings set scan_time_limit 30\"), or scan a smaller range"
+	}
 	var b strings.Builder
 	b.WriteString(nmapErr.Error())
 	if arpErr != nil {
@@ -104,6 +125,16 @@ func nmapHint(nmapErr error) string {
 			return "Install it with: brew install nmap"
 		default:
 			return "Install it with your package manager, for example: sudo apt install nmap"
+		}
+	}
+	if errors.Is(nmapErr, errNmapCrashed) {
+		switch runtime.GOOS {
+		case "windows":
+			return "This is a problem with nmap itself. Reinstall nmap from nmap.org, including Npcap"
+		case "darwin":
+			return "This is a problem with nmap itself. Reinstalling it usually helps: brew reinstall nmap"
+		default:
+			return "This is a problem with nmap itself. Reinstall or update it with your package manager"
 		}
 	}
 	// nmap was found but did not complete.

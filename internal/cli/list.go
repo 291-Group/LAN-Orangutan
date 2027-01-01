@@ -24,6 +24,7 @@ var (
 	listLocation string
 	listType     string
 	listPrivate  bool
+	listReserved bool
 	listFormat   string
 )
 
@@ -42,6 +43,8 @@ Most phones keep one per Wi-Fi network, but some change it, so a label on
 such a device may stop matching it. The table marks them "(private)", and
 the json output has a private_mac field.
 
+--reserved shows only devices you marked as having a reserved IP address.
+
 The csv output has the same columns as "orangutan export"; the json output is
 an array with one object per device, with first_seen and last_seen in RFC 3339.`,
 	Args: cobra.NoArgs,
@@ -49,12 +52,7 @@ an array with one object per device, with first_seen and last_seen in RFC 3339.`
 }
 
 func init() {
-	listCmd.Flags().BoolVar(&listOnline, "online", false, "Show only online devices")
-	listCmd.Flags().BoolVar(&listOffline, "offline", false, "Show only offline devices")
-	listCmd.Flags().StringVar(&listGroup, "group", "", "Filter by group")
-	listCmd.Flags().StringVar(&listLocation, "location", "", "Filter by location")
-	listCmd.Flags().StringVar(&listType, "type", "", "Filter by device type")
-	listCmd.Flags().BoolVar(&listPrivate, "private", false, "Show only devices using a private MAC address")
+	addListFilters(listCmd)
 	listCmd.Flags().StringVar(&listFormat, "format", "table", "Output format (table, csv, json)")
 }
 
@@ -63,8 +61,8 @@ func runList(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if listOnline && listOffline {
-		return fmt.Errorf("choose one of --online or --offline")
+	if err := checkListFilters(); err != nil {
+		return err
 	}
 
 	store, err := openStore()
@@ -72,8 +70,42 @@ func runList(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
+	filtered := filterDevices(store.GetDevices())
+	sortByIP(filtered)
+
+	switch format {
+	case "csv":
+		return writeDevicesCSV(os.Stdout, filtered)
+	case "json":
+		return writeDevicesJSON(os.Stdout, filtered)
+	default:
+		return outputTable(filtered, store.MACFormat())
+	}
+}
+
+// addListFilters gives cmd the flags that narrow the device list, shared by
+// "list" and "live".
+func addListFilters(cmd *cobra.Command) {
+	cmd.Flags().BoolVar(&listOnline, "online", false, "Show only online devices")
+	cmd.Flags().BoolVar(&listOffline, "offline", false, "Show only offline devices")
+	cmd.Flags().StringVar(&listGroup, "group", "", "Filter by group")
+	cmd.Flags().StringVar(&listLocation, "location", "", "Filter by location")
+	cmd.Flags().StringVar(&listType, "type", "", "Filter by device type")
+	cmd.Flags().BoolVar(&listPrivate, "private", false, "Show only devices using a private MAC address")
+	cmd.Flags().BoolVar(&listReserved, "reserved", false, "Show only devices marked as having a reserved IP address")
+}
+
+func checkListFilters() error {
+	if listOnline && listOffline {
+		return fmt.Errorf("choose one of --online or --offline")
+	}
+	return nil
+}
+
+// filterDevices returns the devices the filter flags let through, unsorted.
+func filterDevices(devices map[string]*types.Device) []*types.Device {
 	var filtered []*types.Device
-	for _, d := range store.GetDevices() {
+	for _, d := range devices {
 		if listOnline && !d.IsOnline() {
 			continue
 		}
@@ -92,21 +124,15 @@ func runList(cmd *cobra.Command, args []string) error {
 		if listPrivate && !d.HasPrivateMAC() {
 			continue
 		}
+		if listReserved && !d.Reserved {
+			continue
+		}
 		filtered = append(filtered, d)
 	}
-	sortByIP(filtered)
-
-	switch format {
-	case "csv":
-		return writeDevicesCSV(os.Stdout, filtered)
-	case "json":
-		return writeDevicesJSON(os.Stdout, filtered)
-	default:
-		return outputTable(filtered)
-	}
+	return filtered
 }
 
-func outputTable(devices []*types.Device) error {
+func outputTable(devices []*types.Device, macFormat string) error {
 	if len(devices) == 0 {
 		fmt.Println("No devices found")
 		return nil
@@ -114,7 +140,7 @@ func outputTable(devices []*types.Device) error {
 
 	rows := make([][]string, 0, len(devices))
 	for _, d := range devices {
-		mac := d.MAC
+		mac := types.FormatMAC(d.MAC, macFormat)
 		if d.HasPrivateMAC() {
 			mac += " (private)"
 		}
@@ -139,7 +165,7 @@ func writeDevicesCSV(out io.Writer, devices []*types.Device) error {
 	w := csv.NewWriter(out)
 	if err := w.Write([]string{
 		"IP Address", "MAC Address", "Hostname", "Vendor", "Label",
-		"Notes", "Group", "Location", "First Seen", "Last Seen", "Status",
+		"Notes", "Group", "Location", "First Seen", "Last Seen", "Status", "Reserved",
 	}); err != nil {
 		return fmt.Errorf("failed to write header: %w", err)
 	}
@@ -158,6 +184,7 @@ func writeDevicesCSV(out io.Writer, devices []*types.Device) error {
 			d.FirstSeen.Local().Format(csvTimeLayout),
 			d.LastSeen.Local().Format(csvTimeLayout),
 			deviceStatus(d),
+			types.YesNo(d.Reserved),
 		}); err != nil {
 			return fmt.Errorf("failed to write row: %w", err)
 		}
@@ -185,6 +212,7 @@ type deviceJSON struct {
 	Label           string `json:"label"`
 	Notes           string `json:"notes"`
 	Expected        bool   `json:"expected"`
+	Reserved        bool   `json:"reserved"`
 	Online          bool   `json:"online"`
 	Status          string `json:"status"`
 	FirstSeen       string `json:"first_seen"`
@@ -208,6 +236,7 @@ func toDeviceJSON(d *types.Device) deviceJSON {
 		Label:           d.Label,
 		Notes:           d.Notes,
 		Expected:        d.Expected,
+		Reserved:        d.Reserved,
 		Online:          d.IsOnline(),
 		Status:          deviceStatus(d),
 		FirstSeen:       d.FirstSeen.Format(time.RFC3339),

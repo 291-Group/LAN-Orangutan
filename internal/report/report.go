@@ -22,6 +22,7 @@ import (
 // the report is written in; empty means English, which the command line uses.
 type Data struct {
 	Lang         string
+	MACFormat    string // one of types.MACFormats; empty means with colons
 	GeneratedAt  time.Time
 	Total        int
 	Online       int
@@ -76,8 +77,9 @@ func ipKey(s string) []byte {
 }
 
 var tmpl = template.Must(template.New("report").Funcs(template.FuncMap{
-	"t":  i18n.T,
-	"tn": i18n.N,
+	"t":   i18n.T,
+	"tn":  i18n.N,
+	"mac": types.FormatMAC,
 	// typeName shows a device type in the report's language, as the
 	// dashboard does; a type with no translation shows as stored.
 	"typeName": func(lang, deviceType string) string {
@@ -156,7 +158,7 @@ const reportHTML = `<!doctype html>
         <td class="mono">{{.IP}}</td>
         <td>{{if .DisplayHostname}}{{.DisplayHostname}}{{else}}<span class="muted">-</span>{{end}}</td>
         <td>{{if .Type}}{{typeName $.Lang .Type}}{{else}}<span class="muted">-</span>{{end}}</td>
-        <td class="mono">{{if .MAC}}{{.MAC}}{{else}}<span class="muted">-</span>{{end}}</td>
+        <td class="mono">{{if .MAC}}{{mac .MAC $.MACFormat}}{{else}}<span class="muted">-</span>{{end}}</td>
         <td>{{if .Vendor}}{{.Vendor}}{{else}}<span class="muted">-</span>{{end}}</td>
         <td>{{if .Group}}{{.Group}}{{else}}<span class="muted">-</span>{{end}}</td>
         <td>{{if .Location}}{{.Location}}{{else}}<span class="muted">-</span>{{end}}</td>

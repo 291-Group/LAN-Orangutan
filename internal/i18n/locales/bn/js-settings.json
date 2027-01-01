@@ -1,6 +1,9 @@
 {
   "settings.saved": "সংরক্ষিত",
   "settings.couldNotSave": "সংরক্ষণ করা যায়নি",
+  "settings.update.available": "সংস্করণ {version} পাওয়া যাচ্ছে",
+  "settings.update.none": "আপনার কাছে সর্বশেষ সংস্করণ ({version}) আছে।",
+  "settings.update.failed": "GitHub-এর সঙ্গে যোগাযোগ করা যায়নি। পরে আবার চেষ্টা করা হবে।",
   "settings.enterNumber": "একটি সংখ্যা লিখুন",
   "settings.noneYet": "এখনও কিছু নেই।",
   "settings.removeCidr": "{cidr} সরান",

@@ -3,7 +3,9 @@ package storage
 import (
 	"net"
 	"strings"
+	"time"
 
+	"github.com/291-Group/LAN-Orangutan/internal/i18n"
 	"github.com/291-Group/LAN-Orangutan/internal/notify"
 	"github.com/291-Group/LAN-Orangutan/internal/types"
 	"github.com/291-Group/LAN-Orangutan/internal/uerr"
@@ -26,6 +28,21 @@ const (
 func checkBackupState(st *types.ScanState) error {
 	if st == nil {
 		return nil
+	}
+
+	// What the update check found is looked up again, never taken from a file.
+	st.LatestVersion = ""
+	st.UpdateCheckedAt = time.Time{}
+
+	footer, err := validateFooter(st.FooterText)
+	if err != nil {
+		return err
+	}
+	st.FooterText = footer
+
+	// A language this version does not have goes back to English.
+	if !i18n.Supported(st.NotifyLanguage) {
+		st.NotifyLanguage = ""
 	}
 
 	if len(st.Webhooks) > MaxWebhooks {
@@ -72,6 +89,11 @@ func checkBackupState(st *types.ScanState) error {
 	clamp(st.RetentionDays, 0, backupMaxRetentionDays)
 	clamp(st.MaxDevices, 0, backupMaxDevices)
 	clamp(st.ScanInterval, backupMinScanInterval, backupMaxScanInterval)
+	clamp(st.ScanTimeLimit, MinScanTimeLimit, MaxScanTimeLimit)
+	clamp(st.HistoryDays, 0, MaxHistoryDays)
+	if !types.ValidMACFormat(st.MACFormat) {
+		st.MACFormat = ""
+	}
 
 	for _, list := range []*[]string{st.Networks, st.ExcludeNetworks} {
 		if list == nil {

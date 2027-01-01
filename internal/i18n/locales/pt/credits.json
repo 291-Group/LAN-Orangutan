@@ -8,6 +8,7 @@
   "forHomebrewDocs": "Atualização do guia de instalação para o Homebrew oficial (#64)",
   "forCsvOrder": "Ordenação dos dispositivos por endereço IP na exportação CSV (#68)",
   "forPlainHTTP": "Correção do início de sessão por HTTP simples (#73)",
+  "forVendorNames": "Tipos de dispositivo mais corretos a partir do nome do fabricante (#77)",
   "community": "Ideias, relatos e testes",
   "builtWith": "Feito com",
   "builtGo": "A linguagem e a biblioteca padrão",

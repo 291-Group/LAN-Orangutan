@@ -41,7 +41,7 @@ sudo orangutan serve          # Linux and macOS; Windows: run orangutan.exe serv
 
 Then open `http://localhost:291`, or `http://<that-machine>:291` from another computer. The first visit asks for a password, and nothing is reachable until one is set. That is the whole setup.
 
-Root or Administrator is what lets nmap read MAC addresses and manufacturers. Without it, discovery still works but those two columns stay empty.
+Root or Administrator lets nmap use ARP directly, the most thorough way. Without it, Linux and macOS still find devices with their MAC addresses and manufacturers on the machine's own network, through the system's ARP table; on Windows those two columns can stay empty.
 
 Useful variations:
 
@@ -69,6 +69,10 @@ sudo orangutan scan 192.168.1.0/24       # Scan one network
 orangutan list --format json             # Every device
 orangutan list --online                  # Only what is up now
 orangutan list --type Printer            # Also --group, --location, --offline, --private
+orangutan wake NAS                       # Wake a sleeping device, by IP, MAC, label or hostname
+orangutan wake NAS --wait                # And wait up to 2 minutes for it to come online
+orangutan ping NAS                       # Ping it by any of the same names
+orangutan history NAS                    # When it came online and went offline (--format json)
 orangutan device show 192.168.1.20       # Everything stored for one device
 orangutan networks                       # Networks that would be scanned
 orangutan status --format json           # Tools found, storage, networks, config
@@ -85,6 +89,8 @@ orangutan device set 192.168.1.20 --hostname "Living Room TV" --group Family --l
 orangutan device set 192.168.1.20 --hostname ""        # Back to the scanned name
 orangutan device set 192.168.1.30 --type Printer       # Or --type auto to detect again
 orangutan device set 192.168.1.30 --label NAS --notes "Rack, shelf 2" --expected
+orangutan device set 192.168.1.30 --reserved           # Note that its IP is reserved in the router
+orangutan list --reserved                              # Only devices marked that way
 orangutan device expect-all                            # Mark everything present now as expected
 orangutan groups add Office
 orangutan groups rename Office Work
@@ -96,6 +102,8 @@ orangutan device set 192.168.1.20 --group "" --location "" --expected=false   # 
 ```
 
 Only the flags passed are changed, and `""` clears a text field. Setting a location that does not exist yet adds it to the list, and it stays there after its last device leaves; `locations prune` removes empty ones (ask first). Types are Phone, Computer, Printer, TV, Media Player, Router, Server, IoT, Game Console, or auto. Labels are up to 64 characters and notes up to 1000. A custom hostname or type survives every later scan.
+
+`--reserved` is only a note for the user: it does not make a reservation in the router, and a scan cannot detect one. Set it only when the user says the address is reserved.
 
 Marking devices as expected is what makes "unexpected device" and "missing device" notifications meaningful, so after a first scan on a quiet network, offer `device expect-all`.
 
@@ -121,6 +129,7 @@ orangutan webhook test 1                 # Sends a test and shows the reply
 orangutan webhook                        # Numbered list with the last result of each
 orangutan webhook set 1 --events new,missing
 orangutan webhook disable 1              # Or enable
+orangutan webhook language fr            # Language of every message (English by default)
 ```
 
 Always run `webhook test` after adding one, and report what came back. The `webhook` commands print each full URL, and a URL often carries a bot token or private topic, so summarize that output (name, host, events, last result) instead of pasting it.
@@ -134,7 +143,7 @@ orangutan settings set networks 192.168.10.0/24,10.0.5.0/24
 orangutan settings reset scan_interval   # Remove the override, so the config file's value applies
 ```
 
-Keys: `continuous_scan`, `scan_interval` (10 to 86400 seconds), `enable_service_detection`, `networks`, `exclude_networks`, `only_configured_networks`, `max_devices`, `retention_days`. Out-of-range values are adjusted and the CLI says so. Server settings such as the port and bind address live in the config file and need a restart.
+Keys: `history_days` (0 to 365), `mac_format` (`colon`, `hyphen`, `dot4`, `hyphen4`; screen only), `continuous_scan`, `scan_interval` (10 to 86400 seconds), `scan_time_limit` (1 to 240 minutes, for one network), `enable_service_detection`, `networks`, `exclude_networks`, `only_configured_networks`, `max_devices`, `retention_days`, `update_check`. Out-of-range values are adjusted and the CLI says so. Server settings such as the port and bind address live in the config file and need a restart.
 
 ## Using the REST API
 
@@ -151,7 +160,7 @@ Every response is `{"success": true, "data": ...}`. Its JSON is not identical to
 
 - `GET /api/devices` returns an object keyed by IP address, not a list.
 - `hostname` is always the scanned name; the user's own name, when set, is in `custom_hostname`. Show `custom_hostname` when present, otherwise `hostname`.
-- Empty and false values are left out (`custom_hostname`, `type`, `location`, `expected` and others), so treat a missing field as empty or false.
+- Empty and false values are left out (`custom_hostname`, `type`, `location`, `expected`, `reserved` and others), so treat a missing field as empty or false.
 - Snapshots are addressed by their long `id` from `GET /api/snapshots`, not by the 1, 2, 3 numbering the CLI shows.
 - Webhook events are written `device.new`, `device.unexpected`, `device.missing` and `device.moved`.
 
@@ -171,7 +180,7 @@ Main endpoints:
 | `POST /api/scan/start?network=<cidr or all>` | Start a scan |
 | `GET /api/scan/progress` | Progress of the running scan |
 | `POST /api/scan/cancel` | Stop it |
-| `POST /api/device` | Change `label`, `custom_hostname`, `group`, `location`, `notes`, `type` or `expected` for an `ip` |
+| `POST /api/device` | Change `label`, `custom_hostname`, `group`, `location`, `notes`, `type`, `expected` or `reserved` for an `ip` |
 | `GET` and `POST /api/snapshots` | List or save snapshots |
 | `GET /api/snapshots/compare?from=<id>&to=<id or current>` | What changed |
 | `GET /api/report` | HTML report |
@@ -183,7 +192,7 @@ The README's API section lists every endpoint with its parameters.
 
 | Symptom | Cause and fix |
 |---|---|
-| No MAC addresses or manufacturers | Not running as root or Administrator, or the network is reached through a router |
+| No MAC addresses or manufacturers | Not running as Administrator on Windows, or the network is reached through a router |
 | Scan finds nothing in Docker | Bridge networking, or Docker Desktop on macOS or Windows. Use host networking on Linux, or the native binary |
 | Scan finds devices that do not exist | Docker Desktop on macOS or Windows. Use the native binary |
 | `nmap not found` | Install nmap and make sure it is on PATH |

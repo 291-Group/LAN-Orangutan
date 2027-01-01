@@ -109,7 +109,7 @@ orangutan export out.csv</code></pre>
                     </div>
                     <div class="toggle-switch" id="service-detection-toggle" role="switch" aria-checked="false" tabindex="0" onclick="toggleServiceDetection()" data-tip="{{t $.Lang "settings.scanning.serviceDetectionTip"}}"></div>
                 </div>
-                <div class="form-group" style="margin-bottom: 0;">
+                <div class="form-group">
                     <label for="set-scan-interval">{{t $.Lang "settings.scanning.interval"}}</label>
                     <div style="display: flex; align-items: center; gap: 0.6rem;">
                         <input type="number" id="set-scan-interval" class="input" min="10" max="86400" style="width: 160px;">
@@ -117,6 +117,15 @@ orangutan export out.csv</code></pre>
                         <span id="scan-interval-status" class="form-help" style="margin: 0;"></span>
                     </div>
                     <p class="form-help">{{th $.Lang "settings.scanning.intervalHelp" "default" (raw `<span id="def-scan-interval">300</span>`)}}</p>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="set-scan-limit">{{t $.Lang "settings.scanning.timeLimit"}}</label>
+                    <div style="display: flex; align-items: center; gap: 0.6rem;">
+                        <input type="number" id="set-scan-limit" class="input" min="1" max="240" style="width: 160px;">
+                        <button class="btn btn-primary" onclick="saveScanLimit()">{{t $.Lang "common.save"}}</button>
+                        <span id="scan-limit-status" class="form-help" style="margin: 0;"></span>
+                    </div>
+                    <p class="form-help">{{th $.Lang "settings.scanning.timeLimitHelp" "default" (raw `<span id="def-scan-limit">5</span>`)}}</p>
                 </div>
             </div>
         </section>
@@ -258,8 +267,19 @@ orangutan export out.csv</code></pre>
                     <div id="webhook-list" class="group-list"></div>
                 </div>
                 <div class="form-group">
+                    <label for="webhook-language">{{t $.Lang "settings.notifications.language"}}</label>
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem;">
+                        <select id="webhook-language" class="select" style="width: auto; max-width: 100%;" onchange="saveWebhookLanguage(this.value)">
+                            {{range .Languages}}<option value="{{.ID}}">{{.Native}}{{if ne .Native .English}} ({{.English}}){{end}}</option>
+                            {{end}}
+                        </select>
+                        <span id="webhook-language-status" class="form-help" style="margin: 0;" role="status"></span>
+                    </div>
+                    <p class="form-help">{{t $.Lang "settings.notifications.languageHelp"}}</p>
+                </div>
+                <div class="form-group">
                     <label for="webhook-url">{{t $.Lang "settings.notifications.url"}}</label>
-                    <input type="url" id="webhook-url" class="input" placeholder="https://" maxlength="2048" autocomplete="off" spellcheck="false" style="width: 100%; max-width: 520px;">
+                    <input type="url" id="webhook-url" class="input" dir="ltr" placeholder="https://" maxlength="2048" autocomplete="off" spellcheck="false" style="width: 100%; max-width: 520px;">
                     <p class="form-help">{{t $.Lang "settings.notifications.urlHelp"}}</p>
                 </div>
                 <div class="form-group">
@@ -368,6 +388,17 @@ orangutan export out.csv</code></pre>
                     </div>
                     <p class="form-help">{{t $.Lang "settings.appearance.accentHelp"}}</p>
                 </div>
+                <div class="form-group" style="margin-top: 1rem; margin-bottom: 0;">
+                    <label for="mac-format">{{t $.Lang "settings.appearance.macFormat"}}</label>
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem;">
+                        <select id="mac-format" class="select" dir="ltr" style="width: auto; max-width: 100%;" onchange="saveMacFormat(this.value)">
+                            {{range .MACFormats}}<option value="{{.ID}}">{{.Example}}</option>
+                            {{end}}
+                        </select>
+                        <span id="mac-format-status" class="form-help" style="margin: 0;" role="status"></span>
+                    </div>
+                    <p class="form-help">{{t $.Lang "settings.appearance.macFormatHelp"}}</p>
+                </div>
             </div>
         </section>
 
@@ -394,6 +425,21 @@ orangutan export out.csv</code></pre>
         </section>
 
         <section class="section">
+            <h3 class="section-title">{{t $.Lang "settings.history.title"}}</h3>
+            <div class="card">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="set-scan-history">{{t $.Lang "settings.history.days"}}</label>
+                    <div style="display: flex; align-items: center; gap: 0.6rem;">
+                        <input type="number" id="set-scan-history" class="input" min="0" max="365" style="width: 160px;">
+                        <button class="btn btn-primary" onclick="saveScanNumber('history')">{{t $.Lang "common.save"}}</button>
+                        <span id="scan-history-status" class="form-help" style="margin: 0;"></span>
+                    </div>
+                    <p class="form-help">{{th $.Lang "settings.history.help" "default" (raw `<span id="def-scan-history">30</span>`)}}</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="section">
             <h3 class="section-title">{{t $.Lang "settings.data.title"}}</h3>
             <div class="card">
                 <div class="form-group">
@@ -415,6 +461,42 @@ orangutan export out.csv</code></pre>
                         <button class="btn" onclick="cancelRestore()">{{t $.Lang "common.cancel"}}</button>
                     </div>
                     <p class="form-help">{{t $.Lang "settings.data.backupHelp"}}</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="section">
+            <h3 class="section-title">{{t $.Lang "settings.footer.title"}}</h3>
+            <div class="card">
+                <div class="form-group" style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1.5rem;">
+                    <div>
+                        <label style="margin-bottom: 0.35rem;">{{t $.Lang "settings.footer.show"}}</label>
+                        <p class="form-help" style="margin: 0;">{{t $.Lang "settings.footer.help"}}</p>
+                    </div>
+                    <div class="toggle-switch" id="footer-toggle" role="switch" aria-checked="false" tabindex="0" aria-label="{{t $.Lang "settings.footer.show"}}" onclick="toggleFooter()"></div>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="set-footer">{{t $.Lang "settings.footer.text"}}</label>
+                    <input type="text" id="set-footer" class="input" dir="auto" maxlength="120" autocomplete="off" placeholder="{{t $.Lang "settings.footer.placeholder"}}">
+                    <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.75rem;">
+                        <button class="btn btn-primary" onclick="saveFooter({ text: document.getElementById('set-footer').value, visible: true })">{{t $.Lang "common.save"}}</button>
+                        <button class="btn" onclick="saveFooter({ text: '', visible: true })">{{t $.Lang "settings.footer.reset"}}</button>
+                        <span id="footer-status" class="form-help" style="margin: 0;" role="status"></span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="section">
+            <h3 class="section-title">{{t $.Lang "settings.updates.title"}}</h3>
+            <div class="card">
+                <div class="form-group" style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1.5rem; margin-bottom: 0;">
+                    <div>
+                        <label style="margin-bottom: 0.35rem;">{{t $.Lang "settings.updates.check"}}</label>
+                        <p class="form-help" style="margin: 0;">{{t $.Lang "settings.updates.help"}}</p>
+                        <p id="update-status" class="form-help" style="margin: 0.5rem 0 0;" role="status" hidden></p>
+                    </div>
+                    <div class="toggle-switch" id="update-check-toggle" role="switch" aria-checked="false" tabindex="0" aria-label="{{t $.Lang "settings.updates.check"}}" onclick="toggleUpdateCheck()"></div>
                 </div>
             </div>
         </section>
@@ -476,6 +558,7 @@ orangutan export out.csv</code></pre>
     <div id="toast" class="toast"></div>
 
     <footer class="footer">
+        <p class="footer-custom" dir="auto"{{if not .FooterText}} hidden{{end}}>{{.FooterText}}</p>
         <p>{{th $.Lang "common.byOrg" "org" (raw `<a href="https://291group.com" target="_blank" rel="noreferrer noopener">291 Group</a>`)}} &bull; <a href="/credits">{{t $.Lang "common.thanks"}}</a></p>
     </footer>
 
@@ -589,6 +672,84 @@ orangutan export out.csv</code></pre>
 
         loadStorageSettings();
 
+        // Updates: the opt-in check for a newer release. Turning it on asks once
+        // straight away; loading this page never asks anything.
+        function showUpdate(d) {
+            const sw = document.getElementById('update-check-toggle');
+            sw.classList.toggle('active', d.enabled);
+            sw.setAttribute('aria-checked', d.enabled ? 'true' : 'false');
+            const status = document.getElementById('update-status');
+            status.textContent = '';
+            status.hidden = !d.enabled || !(d.available || d.latest || d.failed);
+            if (status.hidden) return;
+            if (d.available) {
+                const link = document.createElement('a');
+                link.href = d.url;
+                link.target = '_blank';
+                link.rel = 'noreferrer noopener';
+                link.textContent = t('settings.update.available', { version: d.latest });
+                status.append(link);
+                if (d.command) {
+                    const code = document.createElement('code');
+                    code.textContent = d.command;
+                    status.append(document.createElement('br'), code);
+                }
+            } else {
+                status.textContent = d.failed ? t('settings.update.failed') : t('settings.update.none', { version: d.latest });
+            }
+        }
+
+        async function toggleUpdateCheck() {
+            const sw = document.getElementById('update-check-toggle');
+            const was = sw.getAttribute('aria-checked') === 'true';
+            showUpdate({ enabled: !was }); // optimistic
+            try {
+                const res = await postJSON('/api/update', { enabled: !was });
+                showUpdate(res.success ? res.data : { enabled: was });
+            } catch (e) {
+                showUpdate({ enabled: was });
+            }
+        }
+
+        // The user's own footer line. The page's own footer follows at once.
+        function showFooter(d) {
+            const toggle = document.getElementById('footer-toggle');
+            toggle.classList.toggle('active', d.visible);
+            toggle.setAttribute('aria-checked', d.visible ? 'true' : 'false');
+            document.getElementById('set-footer').value = d.text;
+            const line = document.querySelector('.footer-custom');
+            line.textContent = d.text;
+            line.hidden = !d.text || !d.visible;
+        }
+
+        async function saveFooter(change) {
+            const status = document.getElementById('footer-status');
+            try {
+                const res = await postJSON('/api/footer', change);
+                if (res.success) {
+                    showFooter(res.data);
+                    flashStatus(status, savedText([]), true);
+                } else {
+                    flashStatus(status, failText(res, t('settings.couldNotSave')), false, 5000);
+                }
+            } catch (e) {
+                flashStatus(status, t('settings.couldNotSave'), false);
+            }
+        }
+
+        function toggleFooter() {
+            const on = document.getElementById('footer-toggle').getAttribute('aria-checked') === 'true';
+            saveFooter({ visible: !on });
+        }
+
+        fetch('/api/footer').then(r => r.json()).then(res => {
+            if (res.success) showFooter(res.data);
+        }).catch(() => { /* leave it empty if unreachable */ });
+
+        fetch('/api/update').then(r => r.json()).then(res => {
+            if (res.success) showUpdate(res.data);
+        }).catch(() => { /* leave it off if unreachable */ });
+
         // Scanning: service-detection toggle. Its own endpoint (like continuous
         // scan), saved as an override on this instance and applied on the next
         // scan.
@@ -619,31 +780,42 @@ orangutan export out.csv</code></pre>
 
         loadScanningSettings();
 
-        // Scanning: automatic scan interval (seconds). Its own endpoint; the
-        // background scanner re-reads it before each cycle.
-        async function loadScanInterval() {
+        // Scanning: the automatic scan interval (seconds) and the time limit for
+        // one network (minutes), which apply from the next scan, and the days of
+        // online history to keep. Each has its own endpoint.
+        const scanNumbers = {
+            interval: { url: '/api/scan/interval', field: 'seconds' },
+            limit: { url: '/api/scan/time-limit', field: 'minutes' },
+            history: { url: '/api/settings/history', field: 'days' },
+        };
+
+        async function loadScanNumber(id) {
+            const { url, field } = scanNumbers[id];
             try {
-                const res = await fetch('/api/scan/interval').then(r => r.json());
+                const res = await fetch(url).then(r => r.json());
                 if (!res.success) return;
-                document.getElementById('set-scan-interval').value = res.data.seconds;
-                document.getElementById('def-scan-interval').textContent = res.data.default;
+                document.getElementById('set-scan-' + id).value = res.data[field];
+                document.getElementById('def-scan-' + id).textContent = res.data.default;
             } catch (e) { /* leave blank if unreachable */ }
         }
 
-        async function saveScanInterval() {
-            const status = document.getElementById('scan-interval-status');
-            const secs = parseInt(document.getElementById('set-scan-interval').value, 10);
-            if (isNaN(secs)) {
+        async function saveScanNumber(id) {
+            const { url, field } = scanNumbers[id];
+            const status = document.getElementById('scan-' + id + '-status');
+            const input = document.getElementById('set-scan-' + id);
+            const value = parseInt(input.value, 10);
+            if (isNaN(value)) {
                 flashStatus(status, t('settings.enterNumber'), false);
                 return;
             }
             try {
-                const res = await postJSON('/api/scan/interval', { seconds: secs });
+                const res = await postJSON(url, { [field]: value });
                 if (res.success) {
                     // Reflect the clamped value the server actually applied, and
                     // say so when it is not the one typed.
-                    document.getElementById('set-scan-interval').value = res.data.seconds;
-                    flashStatus(status, savedText(res.data.seconds !== secs ? [res.data.seconds] : []), true);
+                    const saved = res.data[field];
+                    input.value = saved;
+                    flashStatus(status, savedText(saved !== value ? [saved] : []), true);
                 } else {
                     flashStatus(status, failText(res, t('settings.couldNotSave')), false);
                 }
@@ -652,7 +824,35 @@ orangutan export out.csv</code></pre>
             }
         }
 
-        loadScanInterval();
+        function saveScanInterval() { saveScanNumber('interval'); }
+        function saveScanLimit() { saveScanNumber('limit'); }
+
+        loadScanNumber('interval');
+        loadScanNumber('limit');
+        loadScanNumber('history');
+
+        // How MAC addresses are written, for every visitor.
+        async function saveMacFormat(format) {
+            const status = document.getElementById('mac-format-status');
+            const select = document.getElementById('mac-format');
+            try {
+                const res = await postJSON('/api/settings/mac-format', { format });
+                if (res.success) {
+                    select.dataset.saved = res.data.format;
+                    flashStatus(status, t('settings.saved'), true);
+                } else {
+                    flashStatus(status, failText(res, t('settings.couldNotSave')), false, 5000);
+                }
+            } catch (e) {
+                flashStatus(status, t('settings.couldNotSave'), false);
+            }
+            select.value = select.dataset.saved;
+        }
+        fetch('/api/settings/mac-format').then(r => r.json()).then(res => {
+            if (!res.success) return;
+            const select = document.getElementById('mac-format');
+            select.value = select.dataset.saved = res.data.format;
+        }).catch(() => { /* leave the default if unreachable */ });
 
         // Networks: include/exclude CIDR lists + only-configured toggle. Backed by
         // /api/scan/networks; the server validates every CIDR and the change
@@ -971,12 +1171,13 @@ orangutan export out.csv</code></pre>
 
         function describeWebhookResult(r) {
             if (!r) return t('settings.notifications.neverSent');
-            const when = new Date(r.time).toLocaleString(window.I18N_LANG || undefined);
+            const when = formatDateTime(new Date(r.time));
             if (r.success) return t('settings.notifications.lastOk', { time: when, status: r.status });
             return t('settings.notifications.lastFailed', { time: when, error: r.error || '' });
         }
 
         function renderWebhooks(data) {
+            if (data.language) document.getElementById('webhook-language').value = data.language;
             const el = document.getElementById('webhook-list');
             el.textContent = '';
             const hooks = data.webhooks || [];
@@ -1082,6 +1283,7 @@ orangutan export out.csv</code></pre>
 
             const url = document.createElement('input');
             url.type = 'url';
+            url.dir = 'ltr';
             url.className = 'input';
             url.maxLength = 2048;
             url.autocomplete = 'off';
@@ -1214,8 +1416,7 @@ orangutan export out.csv</code></pre>
             } catch (e) { /* leave empty if unreachable */ }
         }
 
-        async function webhookAction(body, onOk) {
-            const status = document.getElementById('webhooks-status');
+        async function webhookAction(body, onOk, status = document.getElementById('webhooks-status')) {
             try {
                 const res = await postJSON('/api/webhooks', body);
                 if (res.success) {
@@ -1230,6 +1431,13 @@ orangutan export out.csv</code></pre>
                 flashStatus(status, t('settings.couldNotSave'), false, 5000);
             }
             loadWebhooks();
+        }
+
+        // One language for every message: they go out with no browser open, so
+        // the visitor's own choice cannot be used.
+        function saveWebhookLanguage(lang) {
+            const status = document.getElementById('webhook-language-status');
+            webhookAction({ action: 'language', language: lang }, () => flashStatus(status, t('settings.saved'), true), status);
         }
 
         loadWebhooks();

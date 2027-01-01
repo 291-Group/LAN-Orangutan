@@ -33,7 +33,8 @@ func viewWebhook(w types.Webhook) webhookView {
 	}
 }
 
-// webhooksView returns the webhook list and the events a webhook can choose.
+// webhooksView returns the webhook list, the events a webhook can choose and the
+// language messages are written in.
 func (h *Handler) webhooksView() map[string]interface{} {
 	hooks := h.store.GetWebhooks()
 	views := make([]webhookView, 0, len(hooks))
@@ -43,12 +44,14 @@ func (h *Handler) webhooksView() map[string]interface{} {
 	return map[string]interface{}{
 		"webhooks": views,
 		"events":   notify.AllEvents,
+		"language": h.store.NotifyLanguage(),
 	}
 }
 
 // handleWebhooks handles GET/POST /api/webhooks. POST takes an action, like
 // /api/groups: "add" (url, optional name and events), "update" (id plus any of
-// name, url, events, enabled) and "delete" (id).
+// name, url, events, enabled), "delete" (id) and "language" (language), which
+// sets the language of every message.
 func (h *Handler) handleWebhooks(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
@@ -62,6 +65,8 @@ func (h *Handler) handleWebhooks(w http.ResponseWriter, r *http.Request) {
 			URL     *string   `json:"url"`
 			Events  *[]string `json:"events"`
 			Enabled *bool     `json:"enabled"`
+
+			Language string `json:"language"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			h.fail(w, http.StatusBadRequest, errInvalidBody)
@@ -86,8 +91,10 @@ func (h *Handler) handleWebhooks(w http.ResponseWriter, r *http.Request) {
 			err = h.store.UpdateWebhook(body.ID, body.Name, body.URL, body.Events, body.Enabled)
 		case "delete":
 			err = h.store.DeleteWebhook(body.ID)
+		case "language":
+			err = h.store.SetNotifyLanguage(body.Language)
 		default:
-			h.fail(w, http.StatusBadRequest, invalidAction("add, update, delete"))
+			h.fail(w, http.StatusBadRequest, invalidAction("add, update, delete, language"))
 			return
 		}
 		if err != nil {

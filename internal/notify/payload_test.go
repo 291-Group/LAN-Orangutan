@@ -19,7 +19,7 @@ func TestPayloadShape(t *testing.T) {
 		PreviousIP: "192.168.1.20",
 		Time:       t0,
 	}
-	data, err := json.Marshal(NewPayload(c))
+	data, err := json.Marshal(NewPayload("en", c))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestPayloadShape(t *testing.T) {
 	// Not a move: no previous_ip at all.
 	c.Event = EventNew
 	c.PreviousIP = ""
-	data, _ = json.Marshal(NewPayload(c))
+	data, _ = json.Marshal(NewPayload("en", c))
 	if strings.Contains(string(data), "previous_ip") {
 		t.Errorf("previous_ip should be omitted: %s", data)
 	}
@@ -68,15 +68,15 @@ func TestMessages(t *testing.T) {
 		{EventUnexpected, "Unexpected device online: Raspberry Pi (10.0.0.5)"},
 	}
 	for _, tt := range tests {
-		if got := Message(Change{Event: tt.event, Device: d}); got != tt.want {
+		if got := Message("en", Change{Event: tt.event, Device: d}); got != tt.want {
 			t.Errorf("%s: got %q, want %q", tt.event, got, tt.want)
 		}
 	}
 	named := types.Device{IP: "10.0.0.6", Hostname: "nas", Vendor: "Synology", Expected: true, LastSeen: t0}
-	if got := Message(Change{Event: EventMissing, Device: named}); !strings.HasPrefix(got, "Expected device missing: nas (10.0.0.6, Synology), last seen ") {
+	if got := Message("en", Change{Event: EventMissing, Device: named}); !strings.HasPrefix(got, "Expected device missing: nas (10.0.0.6, Synology), last seen ") {
 		t.Errorf("missing: got %q", got)
 	}
-	if got := Message(Change{Event: EventNew, Device: types.Device{IP: "10.0.0.7"}}); got != "New device on the network: 10.0.0.7" {
+	if got := Message("en", Change{Event: EventNew, Device: types.Device{IP: "10.0.0.7"}}); got != "New device on the network: 10.0.0.7" {
 		t.Errorf("bare device: got %q", got)
 	}
 }
@@ -124,13 +124,13 @@ func TestValidateURL(t *testing.T) {
 
 func TestTelegramChatCopiedIntoBody(t *testing.T) {
 	u, _ := url.Parse("https://api.telegram.org/bot1:x/sendMessage?chat_id=-1001&message_thread_id=7")
-	p := NewPayload(Change{Event: EventNew, Device: types.Device{IP: "10.0.0.5"}, Time: t0})
+	p := NewPayload("en", Change{Event: EventNew, Device: types.Device{IP: "10.0.0.5"}, Time: t0})
 	telegramChat(u, &p)
 	if p.ChatID != "-1001" || p.MessageThreadID != "7" {
 		t.Errorf("chat not copied: %+v", p)
 	}
 	other, _ := url.Parse("https://example.com/hook?chat_id=5")
-	p2 := NewPayload(Change{Event: EventNew, Device: types.Device{IP: "10.0.0.5"}, Time: t0})
+	p2 := NewPayload("en", Change{Event: EventNew, Device: types.Device{IP: "10.0.0.5"}, Time: t0})
 	telegramChat(other, &p2)
 	if p2.ChatID != "" {
 		t.Error("chat_id must only be copied for Telegram")

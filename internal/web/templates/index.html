@@ -153,6 +153,12 @@ orangutan export out.csv</code></pre>
                         {{tn $.Lang "dashboard.stats.private" .Private}}
                     </span>
                     {{end}}
+                    {{if .Update}}
+                    <a class="stat-chip stat-chip-info stat-chip-link" href="{{.UpdatePage}}" target="_blank" rel="noreferrer noopener" title="{{t $.Lang "dashboard.stats.updateTitle" "version" .Update}}">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                        {{t $.Lang "dashboard.stats.update" "version" .Update}}
+                    </a>
+                    {{end}}
                     {{if or .ContinuousScan .LastScanAt}}
                     <span class="stat-scan">
                         <span class="live-indicator"><span class="live-dot"></span>{{t $.Lang "dashboard.scan.live"}}</span>{{if .LastScanAt}}<span class="live-sep">&middot;</span><span class="scan-when">{{$p := tparts $.Lang "dashboard.scan.scannedAgo" "when"}}{{index $p 0}}<span data-relative-time="{{.LastScanUnix}}">{{.LastScanAgo}}</span>{{index $p 1}}</span>{{end}}
@@ -271,6 +277,22 @@ orangutan export out.csv</code></pre>
                             <a class="dropdown-item" onclick="exportDevices('json')">{{t $.Lang "dashboard.devices.exportJSON"}}</a>
                         </div>
                     </div>
+                    <div class="dropdown">
+                        <button type="button" class="btn btn-icon-only" id="columns-button" onclick="toggleDropdown('columns-menu')" aria-haspopup="true" aria-label="{{t $.Lang "dashboard.devices.columns"}}" data-tip="{{t $.Lang "dashboard.devices.columns"}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg></button>
+                        <div id="columns-menu" class="dropdown-menu" role="group" aria-label="{{t $.Lang "dashboard.devices.columns"}}">
+                            <label class="dropdown-item column-option"><input type="checkbox" value="status" checked onchange="applyColumns()"> {{t $.Lang "dashboard.table.status"}}</label>
+                            <label class="dropdown-item column-option"><input type="checkbox" value="hostname" checked onchange="applyColumns()"> {{t $.Lang "dashboard.table.hostname"}}</label>
+                            <label class="dropdown-item column-option"><input type="checkbox" value="type" checked onchange="applyColumns()"> {{t $.Lang "dashboard.table.type"}}</label>
+                            <label class="dropdown-item column-option"><input type="checkbox" value="mac" checked onchange="applyColumns()"> {{t $.Lang "dashboard.table.macAddress"}}</label>
+                            <label class="dropdown-item column-option"><input type="checkbox" value="vendor" checked onchange="applyColumns()"> {{t $.Lang "dashboard.table.vendor"}}</label>
+                            <label class="dropdown-item column-option"><input type="checkbox" value="label" checked onchange="applyColumns()"> {{t $.Lang "dashboard.table.label"}}</label>
+                            <label class="dropdown-item column-option"><input type="checkbox" value="group" checked onchange="applyColumns()"> {{t $.Lang "dashboard.table.group"}}</label>
+                            <label class="dropdown-item column-option"><input type="checkbox" value="location" checked onchange="applyColumns()"> {{t $.Lang "dashboard.table.location"}}</label>
+                            <label class="dropdown-item column-option" id="column-option-reserved"{{if not .HasReserved}} hidden{{end}}><input type="checkbox" value="reserved" checked onchange="applyColumns()"> {{t $.Lang "dashboard.table.reserved"}}</label>
+                            <label class="dropdown-item column-option"><input type="checkbox" value="lastseen" checked onchange="applyColumns()"> {{t $.Lang "dashboard.table.lastSeen"}}</label>
+                            <button type="button" class="dropdown-item column-reset" id="columns-reset" onclick="showAllColumns()" disabled>{{t $.Lang "dashboard.devices.showAllColumns"}}</button>
+                        </div>
+                    </div>
                     <button class="btn btn-primary" onclick="scanAllNetworks()">{{t $.Lang "dashboard.devices.scanAll"}}</button>
                 </div>
             </div>
@@ -280,19 +302,23 @@ orangutan export out.csv</code></pre>
                     <span class="table-info" id="device-count">{{tn $.Lang "dashboard.devices.showing" (len .Devices)}}</span>
                     <span class="table-scanned" id="scan-time-top"><span class="live-indicator"><span class="live-dot"></span>{{t $.Lang "dashboard.scan.live"}}</span>{{if .LastScanAt}}<span class="live-sep">&middot;</span><span class="scan-when">{{$p := tparts $.Lang "dashboard.scan.scannedAgo" "when"}}{{index $p 0}}<span data-relative-time="{{.LastScanUnix}}">{{.LastScanAgo}}</span>{{index $p 1}}</span>{{end}}</span>
                 </div>
-                <table class="table" id="devices-table">
+                {{/* The Reserved column is left out until a device is marked. */}}
+                <table class="table{{if not .HasReserved}} no-reserved{{end}}" id="devices-table">
+                    {{/* Before the rows are drawn, so a hidden column never flashes up. */}}
+                    <script>(function(){try{var h=JSON.parse(localStorage.getItem("hiddenColumns")||"[]");var c=document.getElementById("devices-table").classList;h.forEach(function(k){if(/^[a-z]+$/.test(k))c.add("hide-"+k);});}catch(e){}})();</script>
                     <thead>
                         <tr>
-                            <th data-sort="status" onclick="sortTable('status')">{{t $.Lang "dashboard.table.status"}} <span class="sort-icon">↕</span></th>
-                            <th data-sort="ip" onclick="sortTable('ip')">{{t $.Lang "dashboard.table.ipAddress"}} <span class="sort-icon">↕</span></th>
-                            <th data-sort="hostname" onclick="sortTable('hostname')">{{t $.Lang "dashboard.table.hostname"}} <span class="sort-icon">↕</span></th>
-                            <th data-sort="type" onclick="sortTable('type')">{{t $.Lang "dashboard.table.type"}} <span class="sort-icon">↕</span></th>
-                            <th data-sort="mac" onclick="sortTable('mac')">{{t $.Lang "dashboard.table.macAddress"}} <span class="sort-icon">↕</span></th>
-                            <th data-sort="vendor" onclick="sortTable('vendor')">{{t $.Lang "dashboard.table.vendor"}} <span class="sort-icon">↕</span></th>
-                            <th data-sort="label" onclick="sortTable('label')">{{t $.Lang "dashboard.table.label"}} <span class="sort-icon">↕</span></th>
-                            <th data-sort="group" onclick="sortTable('group')">{{t $.Lang "dashboard.table.group"}} <span class="sort-icon">↕</span></th>
-                            <th data-sort="location" onclick="sortTable('location')">{{t $.Lang "dashboard.table.location"}} <span class="sort-icon">↕</span></th>
-                            <th data-sort="lastseen" onclick="sortTable('lastseen')">{{t $.Lang "dashboard.table.lastSeen"}} <span class="sort-icon">↕</span></th>
+                            <th data-sort="status" onclick="sortTable('status')">{{t $.Lang "dashboard.table.status"}}<span class="sort-icon" aria-hidden="true"></span></th>
+                            <th data-sort="ip" onclick="sortTable('ip')">{{t $.Lang "dashboard.table.ipAddress"}}<span class="sort-icon" aria-hidden="true"></span></th>
+                            <th data-sort="hostname" onclick="sortTable('hostname')">{{t $.Lang "dashboard.table.hostname"}}<span class="sort-icon" aria-hidden="true"></span></th>
+                            <th data-sort="type" onclick="sortTable('type')">{{t $.Lang "dashboard.table.type"}}<span class="sort-icon" aria-hidden="true"></span></th>
+                            <th data-sort="mac" onclick="sortTable('mac')">{{t $.Lang "dashboard.table.macAddress"}}<span class="sort-icon" aria-hidden="true"></span></th>
+                            <th data-sort="vendor" onclick="sortTable('vendor')">{{t $.Lang "dashboard.table.vendor"}}<span class="sort-icon" aria-hidden="true"></span></th>
+                            <th data-sort="label" onclick="sortTable('label')">{{t $.Lang "dashboard.table.label"}}<span class="sort-icon" aria-hidden="true"></span></th>
+                            <th data-sort="group" onclick="sortTable('group')">{{t $.Lang "dashboard.table.group"}}<span class="sort-icon" aria-hidden="true"></span></th>
+                            <th data-sort="location" onclick="sortTable('location')">{{t $.Lang "dashboard.table.location"}}<span class="sort-icon" aria-hidden="true"></span></th>
+                            <th data-sort="reserved" onclick="sortTable('reserved')">{{t $.Lang "dashboard.table.reserved"}}<span class="sort-icon" aria-hidden="true"></span></th>
+                            <th data-sort="lastseen" onclick="sortTable('lastseen')">{{t $.Lang "dashboard.table.lastSeen"}}<span class="sort-icon" aria-hidden="true"></span></th>
                             <th>{{t $.Lang "dashboard.table.actions"}}</th>
                         </tr>
                     </thead>
@@ -321,6 +347,7 @@ orangutan export out.csv</code></pre>
                             data-moved="{{if .AddressHistory}}1{{end}}"
                             data-flagged="{{if .Risks}}1{{end}}"
                             data-expected="{{if .Expected}}1{{end}}"
+                            data-reserved="{{if .Reserved}}1{{end}}"
                             data-unexpected="{{if and .IsOnline (not .Expected)}}1{{end}}"
                             data-missing="{{if and .Expected (not .IsOnline)}}1{{end}}"
                             data-private="{{if .HasPrivateMAC}}1{{end}}"
@@ -337,8 +364,8 @@ orangutan export out.csv</code></pre>
                                 {{if .WebUI}}<span class="web-indicator" data-tip="{{t $.Lang "dashboard.row.webUI"}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>{{end}}
                                 {{if .Risks}}<span class="risk-indicator" data-tip="{{$risks := ""}}{{range $i, $r := .Risks}}{{if $i}}{{$risks = printf "%s; %s" $risks (riskText $.Lang $r)}}{{else}}{{$risks = riskText $.Lang $r}}{{end}}{{end}}{{t $.Lang "dashboard.row.security" "risks" $risks}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>{{end}}
                             </td>
-                            <td class="mac-cell{{if not .MAC}} cell-empty{{end}}" data-label="{{t $.Lang "dashboard.table.macAddress"}}" data-copy="{{.MAC}}">
-                                {{if .MAC}}{{.MAC}}{{else}}<span style="color:var(--text-muted)">-</span>{{end}}
+                            <td class="mac-cell{{if not .MAC}} cell-empty{{end}}" data-label="{{t $.Lang "dashboard.table.macAddress"}}" data-copy="{{.MACText}}">
+                                {{if .MAC}}{{.MACText}}{{else}}<span style="color:var(--text-muted)">-</span>{{end}}
                             </td>
                             <td class="vendor-cell" data-label="{{t $.Lang "dashboard.table.vendor"}}" data-copy="{{.Vendor}}">{{if .HasPrivateMAC}}<span class="private-indicator" data-tip="{{t $.Lang "dashboard.row.privateMac"}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><path d="m3 3 18 18"/></svg></span>{{end}}{{if .Vendor}}{{.Vendor}}{{else if .HasPrivateMAC}}<span style="color:var(--text-muted)">{{t $.Lang "dashboard.row.privateVendor"}}</span>{{else}}<span style="color:var(--text-muted)">{{t $.Lang "dashboard.row.unknownVendor"}}</span>{{end}}{{if .CustomVendor}}<span class="custom-hostname-indicator" data-tip="{{t $.Lang "dashboard.row.customVendorTip" "vendor" (or .DetectedVendor (t $.Lang "dashboard.row.unknownVendor"))}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>{{end}}</td>
                             <td class="label-cell{{if not (or .Label .Notes)}} cell-empty{{end}}" data-label="{{t $.Lang "dashboard.table.label"}}">{{.Label}}{{if .Notes}}<span class="notes-indicator" data-tip="{{.Notes}}"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg></span>{{end}}</td>
@@ -349,7 +376,8 @@ orangutan export out.csv</code></pre>
                                 </select>
                             </td>
                             <td class="location-cell{{if not .Location}} cell-empty{{end}}" data-label="{{t $.Lang "dashboard.table.location"}}">{{.Location}}</td>
-                            <td class="time-cell" data-label="{{t $.Lang "dashboard.table.lastSeen"}}" data-relative-time="{{.LastSeenUnix}}">{{.TimeAgo}}</td>
+                            <td class="reserved-cell{{if not .Reserved}} cell-empty{{end}}" data-label="{{t $.Lang "dashboard.table.reserved"}}">{{if .Reserved}}<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="{{t $.Lang "dashboard.table.reserved"}}"><path d="M20 6 9 17l-5-5"/></svg>{{end}}</td>
+                            <td class="time-cell" data-label="{{t $.Lang "dashboard.table.lastSeen"}}">{{if $.HistoryOn}}<button type="button" class="history-link" onclick="openHistory('{{.IP}}')" data-tip="{{t $.Lang "dashboard.history.tip"}}" data-relative-time="{{.LastSeenUnix}}">{{.TimeAgo}}</button>{{else}}<span data-relative-time="{{.LastSeenUnix}}">{{.TimeAgo}}</span>{{end}}</td>
                             <td class="actions-cell" data-label="{{t $.Lang "dashboard.table.actions"}}">
                                 <button class="btn-icon" onclick="editDevice('{{.IP}}')" data-tip="{{t $.Lang "dashboard.row.edit"}}" aria-label="{{t $.Lang "dashboard.row.edit"}}"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                                 <button class="btn-icon danger" onclick="deleteDevice('{{.IP}}')" data-tip="{{t $.Lang "common.delete"}}" aria-label="{{t $.Lang "common.delete"}}"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6"/><path d="M10 11v6M14 11v6"/></svg></button>
@@ -400,7 +428,10 @@ orangutan export out.csv</code></pre>
                     <input type="hidden" id="edit-ip" name="ip">
                     <div class="form-group">
                         <label>{{t $.Lang "dashboard.edit.ipAddress"}}</label>
-                        <input type="text" id="edit-ip-display" class="input" disabled>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <input type="text" id="edit-ip-display" class="input" disabled style="flex: 1; min-width: 0;">
+                            {{if .HistoryOn}}<button type="button" class="btn" style="display: inline-flex; align-items: center; gap: 0.4rem;" onclick="openHistory(document.getElementById('edit-ip').value)" data-tip="{{t $.Lang "dashboard.history.tip"}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>{{t $.Lang "dashboard.history.title"}}</button>{{end}}
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>{{t $.Lang "dashboard.edit.label"}}</label>
@@ -448,14 +479,38 @@ orangutan export out.csv</code></pre>
                             <span>{{t $.Lang "dashboard.edit.expected"}}</span>
                         </label>
                     </div>
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                            <input type="checkbox" id="edit-reserved">
+                            <span>{{t $.Lang "dashboard.edit.reserved"}}</span>
+                        </label>
+                    </div>
                 </form>
             </div>
             <div class="modal-footer">
+                <button type="button" class="btn modal-footer-start" id="edit-wake" onclick="wakeDevice(document.getElementById('edit-ip').value)" data-tip="{{t $.Lang "dashboard.edit.wakeTip"}}" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>{{t $.Lang "dashboard.edit.wake"}}</button>
                 <button class="btn" onclick="closeModal()">{{t $.Lang "common.cancel"}}</button>
                 <button class="btn btn-primary" onclick="saveDevice()">{{t $.Lang "dashboard.edit.saveChanges"}}</button>
             </div>
         </div>
     </div>
+
+    {{if .HistoryOn}}
+    <div id="history-modal" class="modal" style="display:none">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="history-title">
+            <div class="modal-header">
+                <h3 id="history-title">{{t $.Lang "dashboard.history.title"}}</h3>
+                <button class="modal-close" onclick="closeModal()" aria-label="{{t $.Lang "common.cancel"}}">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="history-device" class="history-device" dir="auto"></p>
+                <p class="form-help" style="margin-top: 0;">{{t $.Lang "dashboard.history.help"}}</p>
+                <p id="history-none" hidden>{{t $.Lang "dashboard.history.none"}}</p>
+                <div id="history-list" data-word-online="{{t $.Lang "dashboard.devices.filterOnline"}}" data-word-offline="{{t $.Lang "dashboard.devices.filterOffline"}}"></div>
+            </div>
+        </div>
+    </div>
+    {{end}}
 
     <div id="snapshots-modal" class="modal" style="display:none">
         <div class="modal-content modal-wide">
@@ -504,8 +559,9 @@ orangutan export out.csv</code></pre>
     </div>
 
     <footer class="footer">
+        <p class="footer-custom" dir="auto"{{if not .FooterText}} hidden{{end}}>{{.FooterText}}</p>
         <p>{{t $.Lang "common.appName"}} &bull; <a href="https://github.com/291-Group/LAN-Orangutan" target="_blank" rel="noreferrer noopener">{{t $.Lang "common.github"}}</a> &bull; <a href="/credits">{{t $.Lang "common.thanks"}}</a></p>
-        <p style="margin-top:0.5rem;font-size:0.8rem;">{{th $.Lang "dashboard.footer.shortcuts" "slash" (raw `<kbd class="kbd">/</kbd>`) "r" (raw `<kbd class="kbd">R</kbd>`) "t" (raw `<kbd class="kbd">T</kbd>`)}}</p>
+        <p class="footer-shortcuts">{{th $.Lang "dashboard.footer.shortcuts" "slash" (raw `<kbd class="kbd">/</kbd>`) "r" (raw `<kbd class="kbd">R</kbd>`) "t" (raw `<kbd class="kbd">T</kbd>`)}}</p>
     </footer>
 
     <button type="button" id="scroll-top" class="scroll-top" aria-label="{{t $.Lang "dashboard.backToTop"}}">

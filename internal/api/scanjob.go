@@ -8,6 +8,7 @@ import (
 
 	"github.com/291-Group/LAN-Orangutan/internal/network"
 	"github.com/291-Group/LAN-Orangutan/internal/notify"
+	"github.com/291-Group/LAN-Orangutan/internal/storage"
 )
 
 // percentUnknown is reported when a network has never been scanned before and
@@ -192,7 +193,7 @@ func (j *scanJob) run(ctx context.Context, h *Handler) {
 		if canScan, waitTime := h.scanner.CheckRateLimit(lastScan); !canScan {
 			summary.Status = "skipped"
 			summary.Error = "rate limited, wait " + waitTime.Round(time.Second).String()
-			j.addResult(summary, 0)
+			j.addResult(summary, h.store)
 			continue
 		}
 
@@ -207,7 +208,7 @@ func (j *scanJob) run(ctx context.Context, h *Handler) {
 			}
 			summary.Status = "failed"
 			summary.Error = err.Error()
-			j.addResult(summary, 0)
+			j.addResult(summary, h.store)
 			failedCIDRs = append(failedCIDRs, cidr)
 			continue
 		}
@@ -215,7 +216,7 @@ func (j *scanJob) run(ctx context.Context, h *Handler) {
 		summary.Status = "scanned"
 		summary.DeviceCount = result.DeviceCount
 		summary.Duration = result.Duration
-		j.addResult(summary, result.DeviceCount)
+		j.addResult(summary, h.store)
 		scannedCIDRs = append(scannedCIDRs, cidr)
 	}
 
@@ -224,8 +225,8 @@ func (j *scanJob) run(ctx context.Context, h *Handler) {
 	// sources so they enrich rather than overwrite. A cancelled job skips them.
 	j.beginDiscovery()
 	if ctx.Err() == nil {
-		if known, fallback := h.mergeARP(ctx, scannedCIDRs, failedCIDRs); known > 0 {
-			j.addResult(networkScanSummary{Network: "ARP table", Status: "scanned", DeviceCount: known}, fallback)
+		if known, _ := h.mergeARP(ctx, scannedCIDRs, failedCIDRs); known > 0 {
+			j.addResult(networkScanSummary{Network: "ARP table", Status: "scanned", DeviceCount: known}, h.store)
 		}
 	}
 	// An IPv6 network in the list was already scanned through the neighbour
@@ -233,14 +234,14 @@ func (j *scanJob) run(ctx context.Context, h *Handler) {
 	if ctx.Err() == nil && !network.HasIPv6Network(scannedCIDRs) {
 		if ipv6 := h.scanner.DiscoverIPv6(ctx); len(ipv6) > 0 {
 			if err := h.store.MergeIPv6Neighbors(ipv6); err == nil {
-				j.addResult(networkScanSummary{Network: "IPv6 neighbors", Status: "scanned", DeviceCount: len(ipv6)}, len(ipv6))
+				j.addResult(networkScanSummary{Network: "IPv6 neighbors", Status: "scanned", DeviceCount: len(ipv6)}, h.store)
 			}
 		}
 	}
 	if ctx.Err() == nil {
 		if mdns := h.scanner.DiscoverMDNS(ctx); len(mdns) > 0 {
 			if err := h.store.MergeSupplemental(mdns); err == nil {
-				j.addResult(networkScanSummary{Network: "mDNS", Status: "scanned", DeviceCount: len(mdns)}, len(mdns))
+				j.addResult(networkScanSummary{Network: "mDNS", Status: "scanned", DeviceCount: len(mdns)}, h.store)
 			}
 		}
 	}
@@ -267,12 +268,13 @@ func (j *scanJob) beginDiscovery() {
 	j.currentNetwork = ""
 }
 
-// addResult records the outcome of one network.
-func (j *scanJob) addResult(summary networkScanSummary, devices int) {
+// addResult records the outcome of one network, once its devices are in store.
+func (j *scanJob) addResult(summary networkScanSummary, store *storage.Storage) {
+	found := store.CountSeenSince(j.startedAt)
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.results = append(j.results, summary)
-	j.deviceCount += devices
+	j.deviceCount = found
 }
 
 // finish marks the job as no longer running.

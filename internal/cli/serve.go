@@ -20,6 +20,7 @@ import (
 	"github.com/291-Group/LAN-Orangutan/internal/config"
 	"github.com/291-Group/LAN-Orangutan/internal/network"
 	"github.com/291-Group/LAN-Orangutan/internal/notify"
+	"github.com/291-Group/LAN-Orangutan/internal/update"
 	"github.com/291-Group/LAN-Orangutan/internal/web"
 )
 
@@ -113,6 +114,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 
 	webHandler := web.NewHandler(store, cfg, authn, Version)
 	apiHandler := api.NewHandler(store, cfg, authn)
+	apiHandler.SetVersion(Version)
 
 	// Keep the device list current on its own: re-scan the detected networks
 	// every scan_interval seconds. Without this the list only changes when
@@ -125,9 +127,12 @@ func runServe(cmd *cobra.Command, args []string) error {
 	defer scanCancel()
 	apiHandler.SetScanContext(scanCtx)
 	apiHandler.StartBackgroundScanner(scanCtx)
+	// Asks GitHub nothing unless the user has turned the update check on.
+	go update.Run(scanCtx, update.Client{}, store)
 
 	// Protected routes.
 	mux.Handle("/api/", authn.Middleware(apiHandler))
+	mux.Handle(auth.MetricsPath, authn.Middleware(http.HandlerFunc(apiHandler.Metrics)))
 	mux.Handle("/", authn.Middleware(webHandler))
 
 	// Public routes. Static assets stay open so the login and setup pages can

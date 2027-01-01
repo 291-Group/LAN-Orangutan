@@ -112,12 +112,14 @@ function setAccent(name) {
 })();
 
 // Toast notifications
+let toastTimer;
 function showToast(message, type = 'info', duration = 3000) {
     const toast = document.getElementById('toast');
     if (!toast) return;
     toast.textContent = message;
     toast.className = 'toast ' + type + ' show';
-    setTimeout(() => toast.classList.remove('show'), duration);
+    clearTimeout(toastTimer); // or an earlier message's timer hides this one
+    toastTimer = setTimeout(() => toast.classList.remove('show'), duration);
 }
 
 // API helper
@@ -338,9 +340,12 @@ function reportScanOutcome(p) {
         if (scanned.length) setTimeout(refreshAfterScan, 1000);
         return;
     }
-    if (scanned.length === 0) {
+    // mDNS and IPv6 neighbours can still turn up a few devices when every
+    // network was skipped; "Found 8 devices" would hide that nothing was scanned.
+    if (scannedReal.length === 0 && failed.length === 0) {
         const reason = all.find(n => n.error)?.error;
         showToast(reason ? t('app.scan.failed', { error: reason }) : t('app.scan.noNetworks'), 'warning');
+        if (scanned.length) setTimeout(refreshAfterScan, 1000);
         return;
     }
     const found = p.network_count > 1
@@ -448,7 +453,9 @@ function filterDevices() {
 
     let visible = 0;
     document.querySelectorAll('.device-row').forEach(row => {
-        const text = [row.dataset.ip, row.dataset.hostname, row.dataset.mac, row.dataset.vendor, row.dataset.label, row.dataset.type, row.dataset.location].join(' ').toLowerCase();
+        // A MAC address is found with colons, as shown, or without separators.
+        const mac = row.dataset.mac || '';
+        const text = [row.dataset.ip, row.dataset.hostname, mac, row.querySelector('.mac-cell')?.dataset.copy, mac.replaceAll(':', ''), row.dataset.vendor, row.dataset.label, row.dataset.type, row.dataset.location].join(' ').toLowerCase();
         const status = row.dataset.status;
         const group = row.dataset.group || '';
 
@@ -522,6 +529,8 @@ function editDevice(ip) {
     }
     const exp = document.getElementById('edit-expected');
     if (exp) exp.checked = row.dataset.expected === '1';
+    const reserved = document.getElementById('edit-reserved');
+    if (reserved) reserved.checked = row.dataset.reserved === '1';
 
     const currentType = row.dataset.typeOriginal || '';
     const isCustom = row.dataset.customType === '1';
@@ -532,7 +541,69 @@ function editDevice(ip) {
         typeSelect.dataset.initial = initialVal;
     }
 
+    // Waking needs the MAC address, so without one there is nothing to offer.
+    const wake = document.getElementById('edit-wake');
+    if (wake) wake.hidden = !row.dataset.mac;
+    showWaking();
+
     openModal(modal);
+}
+
+// Devices that were sent a wake-up signal and have not answered yet.
+const waking = new Set();
+const WAKE_WAIT_MS = 2 * 60 * 1000;
+const WAKE_CHECK_GAP_MS = 2000;
+
+// showWaking keeps the Wake button off while the device in the edit window is
+// being waited for.
+function showWaking() {
+    const btn = document.getElementById('edit-wake');
+    if (btn) btn.disabled = waking.has(document.getElementById('edit-ip').value);
+}
+
+// wakeDevice sends a Wake-on-LAN packet. Nothing ever answers one, so it then
+// keeps checking for a while whether the device has come online.
+async function wakeDevice(ip) {
+    if (waking.has(ip)) return;
+    const row = document.querySelector(`.device-row[data-ip="${CSS.escape(ip)}"]`);
+    const name = row?.dataset.labelOriginal || row?.dataset.customHostname || row?.dataset.hostnameScanned || ip;
+    waking.add(ip);
+    showWaking();
+    try {
+        const result = await api('device/wake', { ip }, 'POST');
+        if (!result.success) throw apiError(result, t('app.error.requestFailed'));
+        if (result.data.answering) {
+            showToast(t('app.toast.wakeAlreadyOn', { name }), 'info', 8000);
+            return;
+        }
+        showToast(t('app.toast.wakeSent', { name }), 'success', 5000);
+        if (await waitForAnswer(ip)) {
+            showToast(t('app.toast.wakeBack', { name }), 'success', 8000);
+            await refreshInPlace();
+        } else {
+            showToast(t('app.toast.wakeNoAnswer', { name }), 'info', 10000);
+        }
+    } catch (e) {
+        showToast(errorText(e), 'error', 5000);
+    } finally {
+        waking.delete(ip);
+        showWaking();
+    }
+}
+
+// waitForAnswer checks on a device until it answers or two minutes are up. A
+// check that fails, say because the connection dropped for a moment, counts as
+// no answer rather than ending the wait.
+async function waitForAnswer(ip) {
+    const end = Date.now() + WAKE_WAIT_MS;
+    while (Date.now() < end) {
+        await new Promise(done => setTimeout(done, WAKE_CHECK_GAP_MS));
+        try {
+            const result = await api('device/check', { ip }, 'POST');
+            if (result.data?.answering) return true;
+        } catch (e) { /* try again */ }
+    }
+    return false;
 }
 
 // openModal shows a pop-up and holds the page behind it still. Where the
@@ -556,6 +627,58 @@ function closeModal() {
     document.body.style.paddingInlineEnd = '';
 }
 
+// --- Online history ----------------------------------------------------------
+
+// spellTime writes a length of time in its two largest units, such as
+// "2 days 3 hr", in the visitor's language.
+function spellTime(seconds) {
+    const unit = (n, name) => new Intl.NumberFormat(window.I18N_LANG || 'en', { style: 'unit', unit: name, unitDisplay: 'short' }).format(n);
+    const minutes = Math.max(1, Math.round(seconds / 60));
+    const days = Math.floor(minutes / 1440), hours = Math.floor(minutes / 60) % 24;
+    if (days > 0) return unit(days, 'day') + (hours ? ' ' + unit(hours, 'hour') : '');
+    if (hours > 0) return unit(hours, 'hour') + (minutes % 60 ? ' ' + unit(minutes % 60, 'minute') : '');
+    return unit(minutes, 'minute');
+}
+
+async function openHistory(ip) {
+    let result;
+    try {
+        result = await api('device/history', { ip });
+        if (!result.success) throw apiError(result, t('app.error.requestFailed'));
+    } catch (e) {
+        showToast(errorText(e), 'error');
+        return;
+    }
+    closeModal();
+    const row = document.querySelector(`.device-row[data-ip="${CSS.escape(ip)}"]`);
+    const name = row?.querySelector('.label-cell')?.firstChild?.textContent.trim() || row?.querySelector('.hostname-cell')?.dataset.copy || '';
+    document.getElementById('history-device').textContent = name ? `${name} (${ip})` : ip;
+
+    const list = document.getElementById('history-list');
+    const events = result.data.events || [];
+    list.textContent = '';
+    document.getElementById('history-none').hidden = events.length > 0;
+    // The year only when it is not this one, so a line fits on a phone.
+    const when = date => formatDateTime(date, date.getFullYear() !== new Date().getFullYear());
+    events.forEach(e => {
+        const line = document.createElement('div');
+        line.className = 'history-row';
+        const dot = document.createElement('span');
+        dot.className = 'status-indicator ' + (e.online ? 'status-online' : 'status-offline');
+        const start = new Date(e.time);
+        const end = e.until ? new Date(e.until) : new Date();
+        const cells = [e.online ? list.dataset.wordOnline : list.dataset.wordOffline, when(start), spellTime((end - start) / 1000)];
+        line.append(dot, ...cells.map(text => {
+            const span = document.createElement('span');
+            span.textContent = text;
+            return span;
+        }));
+        list.appendChild(line);
+    });
+    openModal(document.getElementById('history-modal'));
+    document.querySelector('#history-modal .modal-body').scrollTop = 0;
+}
+
 // --- Snapshots ---------------------------------------------------------------
 
 function openSnapshots() {
@@ -565,7 +688,7 @@ function openSnapshots() {
 }
 
 function formatSnapDate(iso) {
-    try { return new Date(iso).toLocaleString(); } catch (e) { return iso; }
+    try { return formatDateTime(new Date(iso)); } catch (e) { return iso; }
 }
 
 async function loadSnapshots() {
@@ -660,7 +783,8 @@ const COMPARE_FIELD_KEYS = {
     label: 'app.compare.field.label',
     group: 'app.compare.field.group',
     location: 'app.compare.field.location',
-    expected: 'app.compare.field.expected'
+    expected: 'app.compare.field.expected',
+    reserved: 'app.compare.field.reserved'
 };
 
 function renderDiff(d) {
@@ -715,6 +839,8 @@ async function saveDevice() {
     const expected = document.getElementById('edit-expected') ? document.getElementById('edit-expected').checked : false;
 
     const payload = { ip, label, group, notes, expected };
+    const reservedBox = document.getElementById('edit-reserved');
+    if (reservedBox) payload.reserved = reservedBox.checked;
     const locInput = document.getElementById('edit-location');
     if (locInput) payload.location = locInput.value.trim();
     const hostInput = document.getElementById('edit-hostname');
@@ -1024,7 +1150,9 @@ function exportDevices(format) {
                 label: row.dataset.labelOriginal || '',
                 group: row.dataset.group || '',
                 location: row.dataset.location || '',
-                status: row.dataset.status || ''
+                status: row.dataset.status || '',
+                notes: row.dataset.notes || '',
+                reserved: row.dataset.reserved === '1'
             });
         }
     });
@@ -1038,10 +1166,10 @@ function exportDevices(format) {
     const csvCell = v => /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
 
     if (format === 'csv') {
-        const headers = ['IP', 'Hostname', 'MAC', 'Vendor', 'Label', 'Group', 'Location', 'Status'];
+        const headers = ['IP', 'Hostname', 'MAC', 'Vendor', 'Label', 'Group', 'Location', 'Status', 'Notes', 'Reserved'];
         const csvRows = [headers.join(',')];
         devices.forEach(d => {
-            csvRows.push([d.ip, d.hostname, d.mac, d.vendor, d.label, d.group, d.location, d.status]
+            csvRows.push([d.ip, d.hostname, d.mac, d.vendor, d.label, d.group, d.location, d.status, d.notes, d.reserved ? 'yes' : 'no']
                 .map(v => `"${csvCell(v || '').replace(/"/g, '""')}"`)
                 .join(','));
         });
@@ -1073,6 +1201,13 @@ function toggleDropdown(id) {
         menu.classList.toggle('show');
         // Close on click outside
         if (menu.classList.contains('show')) {
+            // On a phone the button can sit near either edge, so shift the
+            // menu back if it would hang off the screen.
+            menu.style.translate = '';
+            const box = menu.getBoundingClientRect(), edge = 8;
+            const width = document.documentElement.clientWidth;
+            if (box.left < edge) menu.style.translate = (edge - box.left) + 'px';
+            else if (box.right > width - edge) menu.style.translate = (width - edge - box.right) + 'px';
             setTimeout(() => {
                 document.addEventListener('click', function closeDropdown(e) {
                     if (!menu.contains(e.target)) {
@@ -1083,6 +1218,69 @@ function toggleDropdown(id) {
             }, 0);
         }
     }
+}
+
+// Hidden columns (#47), kept in this browser only, like the column widths. The
+// page's own script puts the classes on the table before it is drawn.
+const HIDDEN_COLUMNS_KEY = 'hiddenColumns';
+
+function columnBoxes() {
+    return Array.from(document.querySelectorAll('#columns-menu input[type="checkbox"]'));
+}
+
+function applyColumns() {
+    const table = document.getElementById('devices-table');
+    if (!table) return;
+    const hidden = columnBoxes().filter(b => !b.checked).map(b => b.value);
+    columnBoxes().forEach(b => table.classList.toggle('hide-' + b.value, !b.checked));
+    document.getElementById('columns-reset').disabled = hidden.length === 0;
+    try {
+        if (hidden.length) localStorage.setItem(HIDDEN_COLUMNS_KEY, JSON.stringify(hidden));
+        else localStorage.removeItem(HIDDEN_COLUMNS_KEY);
+    } catch (e) { /* private window: the choice lasts until reload */ }
+    // Sorted by a column that is now gone, the order would look random and
+    // there would be no header left to click to undo it.
+    if (hidden.includes(sortColumn)) {
+        clearSort();
+        updateSortIndicator();
+    }
+    // The header fit and the clipped-text marks both follow a resize.
+    window.dispatchEvent(new Event('resize'));
+}
+
+function showAllColumns() {
+    columnBoxes().forEach(b => { b.checked = true; });
+    applyColumns();
+}
+
+(function initColumns() {
+    const table = document.getElementById('devices-table');
+    const boxes = columnBoxes();
+    if (!table || !boxes.length) return;
+    boxes.forEach(b => { b.checked = !table.classList.contains('hide-' + b.value); });
+    document.getElementById('columns-reset').disabled = boxes.every(b => b.checked);
+    document.getElementById('columns-menu').addEventListener('keydown', e => {
+        if (e.key !== 'Escape') return;
+        document.getElementById('columns-menu').classList.remove('show');
+        document.getElementById('columns-button').focus();
+    });
+})();
+
+// The Reserved column (#76) is only there while a device is marked, so ticking
+// the first one, or clearing the last, adds or removes it without a reload.
+function syncReservedColumn() {
+    const table = document.getElementById('devices-table');
+    if (!table) return;
+    const none = !table.querySelector('.device-row[data-reserved="1"]');
+    if (table.classList.contains('no-reserved') === none) return;
+    table.classList.toggle('no-reserved', none);
+    const option = document.getElementById('column-option-reserved');
+    if (option) option.hidden = none;
+    if (none && sortColumn === 'reserved') {
+        clearSort();
+        updateSortIndicator();
+    }
+    window.dispatchEvent(new Event('resize'));
 }
 
 // Table sorting
@@ -1157,19 +1355,14 @@ function applyCurrentSort() {
 }
 
 // updateSortIndicator shows which column is sorted and in which direction. The
-// arrow flips between ascending and descending; every other column shows the
-// neutral glyph. The header row is not replaced on refresh, so this only needs
-// to run when the sort itself changes.
+// stylesheet draws the arrow from these classes, in a space that is the same for
+// every arrow, so sorting never changes the header row's layout. The row is not
+// replaced on refresh, so this only needs to run when the sort itself changes.
 function updateSortIndicator() {
     document.querySelectorAll('.table th[data-sort]').forEach(th => {
-        const icon = th.querySelector('.sort-icon');
-        if (th.dataset.sort === sortColumn) {
-            th.classList.add('sorted');
-            if (icon) icon.textContent = sortAsc ? '↑' : '↓';
-        } else {
-            th.classList.remove('sorted');
-            if (icon) icon.textContent = '↕';
-        }
+        const sorted = th.dataset.sort === sortColumn;
+        th.classList.toggle('sorted', sorted);
+        th.classList.toggle('sorted-desc', sorted && !sortAsc);
     });
 }
 
@@ -1257,6 +1450,7 @@ async function refreshInPlace() {
     updateRelativeTimes();
     filterDevices();
     applyCurrentSort();
+    syncReservedColumn();
     // Let the scroll-dock re-measure in case the new strip is a different height.
     window.dispatchEvent(new Event('devices-refreshed'));
     return true;
@@ -1362,8 +1556,19 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Escape') closeModal();
 });
 
-// --- Relative times ---------------------------------------------------
+// --- Dates and relative times -----------------------------------------
 //
+// formatDateTime writes a date and time in the page's language. The month is a
+// word, so that no one has to guess which number is the day, and in English the
+// day comes first: "3 Dec 2026, 3:04 pm".
+function formatDateTime(date, withYear = true) {
+    const lang = window.I18N_LANG || 'en';
+    const options = { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' };
+    if (withYear) options.year = 'numeric';
+    if (lang === 'en') options.hourCycle = 'h12';
+    return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang, options).format(date);
+}
+
 // "3 min ago" is rendered once by the server. Left alone it freezes, so a page
 // open for an hour still claims three minutes, which is exactly the false
 // impression these timestamps exist to prevent. Anything carrying a
@@ -1385,15 +1590,13 @@ function relativeTime(unixSeconds) {
     if (days < 7) return tn('app.time.dayAgo', days);
 
     // Older than a week, show the date instead, matching the server format:
-    // "Jan 2, 2006" in English, a numeric date in every other language.
+    // "2 Jan 2006" in English, a numeric date in every other language.
     const date = new Date(unixSeconds * 1000);
     if ((window.I18N_LANG || 'en') !== 'en') {
         return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' +
             String(date.getDate()).padStart(2, '0');
     }
-    return date.toLocaleDateString('en-US', {
-        month: 'short', day: 'numeric', year: 'numeric'
-    });
+    return date.getDate() + ' ' + date.toLocaleDateString('en-US', { month: 'short' }) + ' ' + date.getFullYear();
 }
 
 function updateRelativeTimes() {
@@ -1588,24 +1791,29 @@ async function disconnectTailscale() {
     });
 })();
 
-// Column headers wrap at word boundaries only, and take at most two lines. A
-// translated header that is a single long word ("ПРОИЗВОДИТЕЛЬ") cannot wrap,
-// and hyphenating it mid-word read as broken, so instead the header's text is
-// shrunk just enough for its longest word to fit the column, down to a floor.
-// Below the floor the column borrows the width it still needs from a free-text
-// column (Label first, then Hostname, then Group: all truncate with a tooltip
-// anyway), and only if none can spare it is the word allowed to break. A
-// header that still needs more than two lines is shrunk further. Re-run on
-// resize and after fonts load, since both change widths.
+// Column headers stay on one line where there is room for that, and otherwise wrap
+// between words only, onto at most two lines. The whole row uses one text size:
+// headers of different sizes side by side look broken. The sort arrow is joined
+// to the last word by the stylesheet, so it never lands on a line of its own.
+//
+// Room comes from columns wider than they need. When that is not enough the text
+// shrinks a little, then the row turns tight (less padding, and no arrows but the
+// sorted column's, which sits in the padding and takes no room), and then headers
+// wrap, only as many as have to. An IPv4 address is shown whole throughout, unless
+// not even that leaves room for it. Which column is sorted plays no part, so a click never moves
+// the headers. Re-run on resize and after fonts load, since both change widths.
 (function initHeaderFit() {
     const table = document.getElementById('devices-table');
     if (!table) return;
+    // The smallest text for a row that still has every arrow, for one without them
+    // where no header wraps, and for any row at all.
+    const ARROWS_MIN_PX = 11;
+    const ONE_LINE_MIN_PX = 10.4;
     const MIN_PX = 9.5;
-    const MAX_LINES = 2;
-    const MIN_DONOR_PX = 48;
-    const MAX_NUDGE_PX = 40;
-    const donors = ['label', 'hostname', 'group']
-        .map(c => table.querySelector('thead th[data-sort="' + c + '"]')).filter(Boolean);
+    const STEP_PX = 0.3;
+    // The edit and delete buttons side by side, with the cell's padding. Their column
+    // is never narrower, whatever its header needs.
+    const BUTTONS_PX = 84;
 
     // Column widths the user dragged (#47), as shares of the table keyed by
     // column, kept in this browser only. They apply to the full desktop table;
@@ -1620,6 +1828,9 @@ async function disconnectTailscale() {
             const w = JSON.parse(localStorage.getItem(WIDTHS_KEY) || 'null');
             if (!w || typeof w !== 'object') return null;
             const ths = Array.from(table.querySelectorAll('thead th'));
+            // Widths saved before the Reserved column existed are kept, with
+            // the stylesheet's share for the new one.
+            if (!('reserved' in w)) w.reserved = 8;
             // A saved set from another version of the table (a column added
             // or removed) no longer lines up, so it is dropped.
             if (Object.keys(w).length !== ths.length) return null;
@@ -1643,37 +1854,53 @@ async function disconnectTailscale() {
         return text.trim().split(/\s+|(?<=-)/).filter(Boolean);
     }
 
-    // Width of the longest word and height of the header wrapped at avail, at
-    // its current font, measured on a hidden probe inside the header so it
-    // inherits the transform and spacing. The sort arrow is a word of its own
-    // that can wrap onto a line by itself, so a copy of it is part of the
-    // wrapped text.
-    function measure(th, avail) {
+    // The parts of a header, measured at one text size on a hidden probe inside it
+    // so it inherits the transform and spacing: the width of each word, of a
+    // space, and of the arrow with the no-break space that joins it.
+    function measureAt(th, size) {
         const probe = document.createElement('span');
-        probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:inherit;letter-spacing:inherit;text-transform:inherit;line-height:inherit';
+        probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:inherit;text-transform:inherit';
+        const cs = getComputedStyle(th);
+        probe.style.fontSize = size + 'px';
+        probe.style.letterSpacing = (parseFloat(cs.letterSpacing) || 0) / parseFloat(cs.fontSize) + 'em';
         th.appendChild(probe);
-        let longest = 0;
-        words(th).forEach(w => { probe.textContent = w; longest = Math.max(longest, probe.getBoundingClientRect().width); });
-        probe.style.whiteSpace = 'normal';
-        probe.style.display = 'block';
-        probe.style.width = avail + 'px';
-        probe.textContent = words(th).join(' ');
+        const width = text => { probe.textContent = text; return probe.getBoundingClientRect().width; };
+        const parts = words(th).map(w => ({ width: width(w), hyphen: w.endsWith('-') }));
+        const space = width('a a') - width('aa');
         const icon = th.querySelector('.sort-icon');
+        let arrow = 0;
         if (icon) {
-            probe.appendChild(document.createTextNode(' '));
-            probe.appendChild(icon.cloneNode(true));
+            const copy = icon.cloneNode(true);
+            copy.style.display = 'inline';
+            probe.textContent = '';
+            probe.appendChild(copy);
+            arrow = probe.getBoundingClientRect().width;
         }
-        const height = probe.getBoundingClientRect().height;
-        probe.style.whiteSpace = 'nowrap';
-        probe.style.width = 'max-content';
-        const oneLine = probe.getBoundingClientRect().width;
         probe.remove();
-        return { longest, height, oneLine };
+        return { parts, space, arrow };
     }
 
-    function padding(th) {
-        const cs = getComputedStyle(th);
-        return parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    // Some fonts space small text wider, so sizes in between are worked out from
+    // a measurement at each end rather than from one.
+    function measure(th, base) {
+        return { base, large: measureAt(th, base), small: measureAt(th, MIN_PX) };
+    }
+
+    // The narrowest a header can be at size (without its padding) on one line,
+    // and on two.
+    function textWidths(m, size, arrow) {
+        const widths = part => {
+            const n = part.parts.length, end = arrow ? part.arrow : 0;
+            const line = (from, to) => part.parts.slice(from, to).reduce((sum, p, i) =>
+                sum + p.width + (i > 0 && !part.parts[from + i - 1].hyphen ? part.space : 0), 0);
+            const all = [line(0, n) + end];
+            for (let k = 1; k < n; k++) all.push(Math.max(line(0, k), line(k, n) + end));
+            return all;
+        };
+        const small = widths(m.small);
+        const share = m.base > MIN_PX ? (size - MIN_PX) / (m.base - MIN_PX) : 0;
+        const at = widths(m.large).map((w, i) => small[i] + (w - small[i]) * share + 1.5);
+        return { one: at[0], two: Math.min(...at) };
     }
 
     // A fixed-layout table keeps its column widths when a header's width is
@@ -1697,100 +1924,131 @@ async function disconnectTailscale() {
         root.style.overflowAnchor = '';
     }
 
-    // Whether a header's text fits its column in at most MAX_LINES lines.
-    function fits(th) {
-        const avail = th.clientWidth - padding(th);
-        const m = measure(th, avail);
-        return m.longest <= avail && m.height <= MAX_LINES * parseFloat(getComputedStyle(th).fontSize) * 1.3 + 1;
+    // Whether every header fits, on one line or two, in the widths as they are.
+    function fitsAsIs(cols, size, arrows) {
+        return cols.every(c => textWidths(c.m, size, arrows).two + (arrows ? c.pad : c.tightPad) <= c.start);
     }
 
-    // Room left over, in pixels, once a header's text and its arrow are on a
-    // single line; negative when they do not fit on one.
-    function spare(th) {
-        const avail = th.clientWidth - padding(th);
-        return avail - measure(th, avail).oneLine;
+    // The width of the longest IPv4 address in the table. Its font is monospaced,
+    // so the one with the most characters is the widest.
+    const longestAddress = () => Array.from(table.querySelectorAll('.device-row'), row => row.dataset.ip)
+        .reduce((longest, ip) => !ip.includes(':') && ip.length > longest.length ? ip : longest, '');
+    function addressWidth(address) {
+        const cell = table.querySelector('.ip-cell');
+        if (!cell || !address) return 0;
+        const probe = document.createElement('span');
+        probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre';
+        probe.textContent = address;
+        cell.appendChild(probe);
+        const width = probe.getBoundingClientRect().width;
+        probe.remove();
+        return Math.ceil(width) + 1;
     }
 
-    // Widen th by need pixels at the expense of the first donor that can
-    // spare them without its own header ceasing to fit. Both are set as
-    // shares of the table, like the stylesheet's widths, so the fixed layout
-    // keeps the table exactly as wide as it was. Returns whether anything
-    // moved.
-    function borrow(th, need, ok = fits, from = donors) {
-        const share = px => (px / table.clientWidth * 100).toFixed(2) + '%';
-        for (const d of from) {
-            if (d === th || d.offsetWidth === 0 || d.clientWidth - need < MIN_DONOR_PX) continue;
-            const before = [d.style.width, th.style.width];
-            d.style.width = share(d.clientWidth - need);
-            th.style.width = share(th.clientWidth + need);
-            relayout();
-            if (ok(d)) return true;
-            d.style.width = before[0];
-            th.style.width = before[1];
-            relayout();
+    // Share the row's width out so that every header fits at size, and return
+    // whether that worked. With wrap, headers go onto two lines one at a time,
+    // the one that saves the most first, until the rest have room. With address,
+    // that many pixels are kept for the text of the address column.
+    function shareOut(cols, size, arrows, wrap, address) {
+        cols.forEach(c => {
+            const w = textWidths(c.m, size, arrows);
+            const pad = arrows ? c.pad : c.tightPad;
+            const least = !c.th.dataset.sort ? BUTTONS_PX : c.th.dataset.sort === 'ip' ? address + pad : 0;
+            c.need = Math.max(w.one + pad, least);
+            c.saves = c.need - Math.max(w.two + pad, least);
+        });
+        const short = c => Math.max(0, c.need - c.start);
+        const spare = c => Math.max(0, c.start - c.need);
+        const sum = (list, of) => list.reduce((total, c) => total + of(c), 0);
+        if (wrap) {
+            for (const c of [...cols].sort((a, b) => b.saves - a.saves)) {
+                if (sum(cols, short) <= sum(cols, spare)) break;
+                c.need -= c.saves;
+            }
         }
-        return false;
+        const missing = sum(cols, short), available = sum(cols, spare);
+        if (missing > available) return false;
+        cols.forEach(c => { c.width = c.start + short(c) - (missing > 0 ? missing * spare(c) / available : 0); });
+        return true;
     }
 
+    let fittedAddress = '';
     function fit() {
         const ths = Array.from(table.querySelectorAll('thead th'));
         ths.forEach(th => { th.style.fontSize = ''; th.style.width = ''; th.classList.remove('th-break'); });
+        table.classList.remove('tight');
         relayout();
-        // Freeze the stylesheet's layout as explicit shares that sum to the
-        // table's width, so that borrowing moves exactly the pixels asked for.
-        // (The stylesheet's shares are for all eleven columns; once some are
-        // hidden the browser scales the rest, which borrowing cannot predict.)
         const visible = ths.filter(th => th.offsetWidth > 0);
-        const widths = visible.map(th => th.clientWidth);
-        visible.forEach((th, i) => { th.style.width = (widths[i] / table.clientWidth * 100).toFixed(3) + '%'; });
-        // Widths the user chose win over the stylesheet's, and are not then
-        // rebalanced: a header that no longer fits shrinks its font instead.
+        if (!visible.length) return; // phones show cards, without a header row
+        const total = table.clientWidth;
+        const base = parseFloat(getComputedStyle(visible[0]).fontSize);
+        // Widths the user chose win over the stylesheet's. They are kept as they
+        // are while every header fits, and after that each column still gets at
+        // least the room its own header needs.
         const userWidths = desktop.matches ? loadWidths() : null;
-        if (userWidths) {
-            const total = visible.reduce((sum, th) => sum + userWidths[colKey(th)], 0);
-            visible.forEach(th => { th.style.width = (userWidths[colKey(th)] / total * 100).toFixed(3) + '%'; });
-            relayout();
-        }
-        ths.forEach(th => {
-            if (th.offsetWidth === 0) return; // hidden column
+        const shares = userWidths && visible.reduce((sum, th) => sum + userWidths[colKey(th)], 0);
+        const padding = th => {
             const cs = getComputedStyle(th);
-            const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
-            let avail = th.clientWidth - pad;
-            if (!words(th).length || avail <= 0) return;
-            const base = parseFloat(cs.fontSize);
-            let size = base;
-            let m = measure(th, avail);
-            const tooTall = () => m.height > MAX_LINES * size * 1.3 + 1;
-            // First shrink: for the longest word, then for the line count.
-            if (m.longest > avail) {
-                size = Math.max(MIN_PX, Math.floor(base * avail / m.longest * 10) / 10);
-                th.style.fontSize = size + 'px';
-                m = measure(th, avail);
-            }
-            while (size > MIN_PX && tooTall()) {
-                size = Math.max(MIN_PX, size - 0.5);
-                th.style.fontSize = size + 'px';
-                m = measure(th, avail);
-            }
-            // Then, at the floor, widen the column until it fits.
-            for (let tries = 0; !userWidths && (m.longest > avail || tooTall()) && tries < 6; tries++) {
-                const need = m.longest > avail ? Math.ceil(m.longest - avail) + 2 : 20;
-                if (!borrow(th, need)) break;
-                avail = th.clientWidth - pad;
-                m = measure(th, avail);
-            }
-            if (m.longest > avail) th.classList.add('th-break');
+            return parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+        };
+        const cols = visible.map(th => {
+            return {
+                th, m: measure(th, base), pad: padding(th),
+                start: userWidths ? userWidths[colKey(th)] / shares * total : th.getBoundingClientRect().width,
+            };
         });
-        // A header that only just misses fitting on one line, usually with its
-        // sort arrow alone on the second, takes those few pixels from the
-        // column with the most to spare, if that one stays on one line.
-        if (!userWidths) visible.forEach(th => {
-            const short = -spare(th);
-            if (short <= 0 || short > MAX_NUDGE_PX) return;
-            const roomiest = donors.filter(d => d.offsetWidth > 0).sort((a, b) => spare(b) - spare(a));
-            borrow(th, Math.ceil(short) + 2, d => spare(d) >= 0, roomiest);
+
+        cols.forEach(c => { c.width = c.start; });
+        table.classList.add('tight');
+        cols.forEach(c => { c.tightPad = padding(c.th); });
+        table.classList.remove('tight');
+        fittedAddress = longestAddress();
+        const address = addressWidth(fittedAddress);
+
+        // The ways to lay the row out, best first. Each is tried at every text
+        // size from the normal one down to its own smallest.
+        const oneLine = (px, arrows) => shareOut(cols, px, arrows, false, address);
+        const twoLines = (px, arrows) => shareOut(cols, px, arrows, true, address);
+        const headersOnly = (px, arrows) => shareOut(cols, px, arrows, true, 0);
+        const asIs = (px, arrows) => fitsAsIs(cols, px, arrows);
+        const ways = userWidths ? [
+            { lay: asIs, arrows: true, min: ARROWS_MIN_PX },
+            { lay: asIs, arrows: false, min: ARROWS_MIN_PX },
+            { lay: headersOnly, arrows: false, min: MIN_PX },
+        ] : [
+            { lay: oneLine, arrows: true, min: ARROWS_MIN_PX },
+            { lay: oneLine, arrows: false, min: ONE_LINE_MIN_PX },
+            { lay: twoLines, arrows: true, min: ARROWS_MIN_PX },
+            { lay: twoLines, arrows: false, min: MIN_PX },
+            { lay: headersOnly, arrows: false, min: MIN_PX },
+        ];
+        function choose() {
+            for (const { lay, arrows, min } of ways) {
+                for (let size = base; size >= min - 0.01; size -= STEP_PX) {
+                    if (lay(size, arrows)) return { size, arrows };
+                }
+            }
+            return { size: MIN_PX, arrows: false };
+        }
+        const { size, arrows } = choose();
+
+        table.classList.toggle('tight', !arrows);
+        cols.forEach(c => {
+            c.th.style.width = (c.width / total * 100).toFixed(3) + '%';
+            // A header that still does not fit shrinks alone, and as a last
+            // resort may break inside a word.
+            const room = c.width - (arrows ? c.pad : c.tightPad);
+            let own = size;
+            const needs = px => textWidths(c.m, px, arrows).two;
+            while (own > MIN_PX && needs(own) > room + 0.5) own = Math.max(MIN_PX, own - STEP_PX);
+            if (needs(own) > room + 0.5) c.th.classList.add('th-break');
+            if (own < base) c.th.style.fontSize = own.toFixed(1) + 'px';
         });
+        relayout();
     }
+
+    // Rows that arrive later can bring a longer address.
+    window.addEventListener('devices-refreshed', () => { if (longestAddress() !== fittedAddress) schedule(); });
 
     let pending = false;
     function schedule() {
@@ -1808,7 +2066,19 @@ async function disconnectTailscale() {
         const ths = Array.from(table.querySelectorAll('thead th'));
         const w = {};
         const total = table.clientWidth;
-        ths.forEach(th => { w[colKey(th)] = th.getBoundingClientRect().width / total * 100; });
+        // A hidden column has no width to measure. It keeps the share it had
+        // (the user's, or else the stylesheet's), and the columns on screen
+        // divide up the rest, so showing it again finds room for it.
+        const saved = loadWidths();
+        let away = 0;
+        ths.filter(th => th.offsetWidth === 0).forEach(th => {
+            const share = saved ? saved[colKey(th)] : parseFloat(getComputedStyle(th).width);
+            w[colKey(th)] = share > 0 ? share : 8;
+            away += w[colKey(th)];
+        });
+        ths.filter(th => th.offsetWidth > 0).forEach(th => {
+            w[colKey(th)] = th.getBoundingClientRect().width / total * (100 - away);
+        });
         return w;
     }
     function nextVisible(th) {

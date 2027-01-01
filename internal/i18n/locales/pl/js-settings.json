@@ -1,6 +1,9 @@
 {
   "settings.saved": "Zapisano",
   "settings.couldNotSave": "Nie udało się zapisać",
+  "settings.update.available": "Dostępna jest wersja {version}",
+  "settings.update.none": "Masz najnowszą wersję ({version}).",
+  "settings.update.failed": "Nie udało się połączyć z GitHub. Kolejna próba nastąpi później.",
   "settings.enterNumber": "Wpisz liczbę",
   "settings.noneYet": "Na razie brak.",
   "settings.removeCidr": "Usuń {cidr}",

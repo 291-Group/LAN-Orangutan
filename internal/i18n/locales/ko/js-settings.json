@@ -1,6 +1,9 @@
 {
   "settings.saved": "저장됨",
   "settings.couldNotSave": "저장하지 못했습니다",
+  "settings.update.available": "버전 {version}을(를) 사용할 수 있습니다",
+  "settings.update.none": "최신 버전({version})입니다.",
+  "settings.update.failed": "GitHub에 연결할 수 없습니다. 나중에 다시 시도합니다.",
   "settings.enterNumber": "숫자를 입력하세요",
   "settings.noneYet": "아직 없습니다.",
   "settings.removeCidr": "{cidr} 제거",

@@ -1,0 +1,7 @@
+{
+  "new": "ネットワークに新しいデバイス: {name}",
+  "unexpected": "想定外のデバイスがオンライン: {name}",
+  "missing": "想定内のデバイスが不在: {name}、最終検出 {time}",
+  "moved": "デバイスのアドレスが変わりました: {name}、{from} から {to}",
+  "test": "LAN Orangutan からのテスト通知です。この Webhook は動作しています。"
+}

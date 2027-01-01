@@ -87,10 +87,16 @@ func selectLargeTargets(prefix *net.IPNet, addresses []string, ifaces []ifaceNet
 }
 
 // readARPCandidates is readARPTable for addresses that are about to be probed.
-// It keeps Linux's STALE entries, which are no evidence that a device is there
-// (see neighStatePresent) but are a good reason to ask.
+// It keeps Linux's STALE entries and the ones macOS has not heard from lately,
+// which are no evidence that a device is there (see neighStatePresent) but are
+// a good reason to ask.
 func readARPCandidates(ctx context.Context) []types.Device {
-	if runtime.GOOS == "linux" {
+	switch runtime.GOOS {
+	case "darwin":
+		if out, err := runNeighCommand(ctx, "arp", "-an"); err == nil {
+			return parseARPBSD(string(out))
+		}
+	case "linux":
 		if out, err := runNeighCommand(ctx, "ip", "-4", "neigh", "show"); err == nil {
 			if devices := parseIPNeigh4States(string(out), neighStateWorthProbing); len(devices) > 0 {
 				return devices

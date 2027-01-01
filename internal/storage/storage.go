@@ -189,8 +189,28 @@ func New(devicesFile, stateFile string) (*Storage, error) {
 	if s.dedupeByMACLocked(time.Now()) {
 		_ = s.saveDevices()
 	}
+	// And clear types guessed from part of a vendor's name. A scan that finds
+	// no type keeps the saved one, so these would never correct themselves.
+	if s.clearPartialVendorGuessesLocked() {
+		_ = s.saveDevices()
+	}
 
 	return s, nil
+}
+
+// clearPartialVendorGuessesLocked removes device types that older versions
+// guessed from part of a vendor's name. Types the user picked are left alone.
+// Reports whether anything changed. Callers hold s.mu.
+func (s *Storage) clearPartialVendorGuessesLocked() bool {
+	changed := false
+	for _, d := range s.devices {
+		if d == nil || d.CustomType || !scanner.IsPartialVendorGuess(d.Vendor, d.Hostname, d.Type) {
+			continue
+		}
+		d.Type = scanner.TypeUnknown
+		changed = true
+	}
+	return changed
 }
 
 // loadDevices reads devices from the JSON file
@@ -334,6 +354,22 @@ func (s *Storage) GetDevices() map[string]*types.Device {
 	return result
 }
 
+// CountSeenSince returns how many devices were seen at or after t. For a scan
+// that began at t, that is how many it found: the scan, the ARP table, IPv6
+// neighbours and mDNS mostly report the same devices, so adding up what each
+// of them found counts most devices twice.
+func (s *Storage) CountSeenSince(t time.Time) int {
+	defer s.readLock()()
+
+	n := 0
+	for _, d := range s.devices {
+		if !d.LastSeen.Before(t) {
+			n++
+		}
+	}
+	return n
+}
+
 // DeviceAddresses returns the address of every stored device, in no order.
 func (s *Storage) DeviceAddresses() []string {
 	defer s.readLock()()
@@ -394,6 +430,9 @@ func (s *Storage) UpdateDevice(device *types.Device) error {
 		if device.FirstSeen.IsZero() {
 			device.FirstSeen = existing.FirstSeen
 		}
+		if device.OnlineSince.IsZero() {
+			device.OnlineSince, device.OnlineHistory = existing.OnlineSince, existing.OnlineHistory
+		}
 	}
 
 	s.devices[device.IP] = device
@@ -405,6 +444,7 @@ func (s *Storage) UpdateDevice(device *types.Device) error {
 type DeviceEdit struct {
 	Label, Notes, Group *string
 	Expected            *bool
+	Reserved            *bool
 	Type                *string
 	CustomType          *bool
 	CustomHostname      *string
@@ -514,6 +554,9 @@ func (s *Storage) EditDevice(ip string, e DeviceEdit) error {
 	}
 	if expected != nil {
 		device.Expected = *expected
+	}
+	if e.Reserved != nil {
+		device.Reserved = *e.Reserved
 	}
 	if location != nil {
 		device.Location = cleanLocation
@@ -717,7 +760,7 @@ func (s *Storage) MergeSupplemental(discovered []types.Device) error {
 			if !existing.CustomType && existing.Type == "" && d.Type != "" {
 				existing.Type = d.Type
 			}
-			existing.LastSeen = now
+			s.sightedLocked(existing, now)
 		} else {
 			dev := d
 			s.addNewDeviceLocked(&dev, now)
@@ -769,7 +812,7 @@ func (s *Storage) MergeIPv6Neighbors(discovered []types.Device) error {
 			if isIPv4(existing.IP) {
 				existing.IPv6 = d.IP
 			}
-			existing.LastSeen = now
+			s.sightedLocked(existing, now)
 			changed = true
 			continue
 		}
@@ -883,12 +926,12 @@ func (s *Storage) pruneEphemeralIPv6Locked() bool {
 }
 
 // isCurated reports whether the user has personalised a device with a label,
-// notes, a group, a location, expected status, a custom hostname or vendor, or
+// notes, a group, a location, expected or reserved status, a custom hostname or vendor, or
 // a custom device type. Curated devices are never removed by any automatic cleanup: the
 // user told us this one matters, so retention, the device cap, and the IPv6
 // phantom prune all leave it alone.
 func isCurated(d *types.Device) bool {
-	return d.Label != "" || d.Notes != "" || d.Group != "" || d.Expected || d.CustomType || d.CustomHostname != "" || d.CustomVendor != "" || d.Location != ""
+	return d.Label != "" || d.Notes != "" || d.Group != "" || d.Expected || d.Reserved || d.CustomType || d.CustomHostname != "" || d.CustomVendor != "" || d.Location != ""
 }
 
 // SetLimits records the retention window (in days) and the maximum device count,
@@ -1006,6 +1049,22 @@ func (s *Storage) SetLastScan(network string, t time.Time) error {
 
 	s.state.LastScan[network] = t
 	return s.saveState()
+}
+
+// ScanTime is when a network was last scanned and how long that took.
+type ScanTime struct {
+	At      time.Time
+	Seconds float64
+}
+
+// ScanTimes returns the last scan of every network that has been scanned.
+func (s *Storage) ScanTimes() map[string]ScanTime {
+	defer s.readLock()()
+	out := make(map[string]ScanTime, len(s.state.LastScan))
+	for n, at := range s.state.LastScan {
+		out[n] = ScanTime{At: at, Seconds: s.state.LastDuration[n]}
+	}
+	return out
 }
 
 // GetLastDuration returns how long the previous scan of a network took, in
@@ -1251,8 +1310,14 @@ func (s *Storage) GetStats() types.DeviceStats {
 		stats.Total++
 		if d.IsOnline() {
 			stats.Online++
+			if !d.Expected {
+				stats.Unexpected++
+			}
 		} else {
 			stats.Offline++
+			if d.Expected {
+				stats.Missing++
+			}
 		}
 		if d.Group != "" {
 			stats.Groups[d.Group]++

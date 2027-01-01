@@ -8,6 +8,7 @@
   "forHomebrewDocs": "Aktualizacja instrukcji instalacji dla oficjalnego Homebrew (#64)",
   "forCsvOrder": "Sortowanie urządzeń według adresu IP w eksporcie CSV (#68)",
   "forPlainHTTP": "Naprawa logowania przez zwykłe HTTP (#73)",
+  "forVendorNames": "Trafniejsze typy urządzeń na podstawie nazwy producenta (#77)",
   "community": "Pomysły, zgłoszenia i testy",
   "builtWith": "Zbudowano z użyciem",
   "builtGo": "Język i biblioteka standardowa",

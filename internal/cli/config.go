@@ -57,6 +57,7 @@ func runConfig(cmd *cobra.Command, args []string) error {
 	fmt.Println("[scanning]")
 	fmt.Printf("  continuous_scan = %v%s\n", effBool(store, cfg.Scanning.ContinuousScan, storeContinuous), mark(store, cfg.Scanning.ContinuousScan, storeContinuous))
 	fmt.Printf("  scan_interval = %d%s\n", effInt(store, cfg.Scanning.ScanInterval, storeInterval), markInt(store, cfg.Scanning.ScanInterval, storeInterval))
+	fmt.Printf("  scan_time_limit = %d%s\n", effInt(store, cfg.Scanning.ScanTimeLimit, storeTimeLimit), markInt(store, cfg.Scanning.ScanTimeLimit, storeTimeLimit))
 	fmt.Printf("  min_scan_interval = %d\n", cfg.Scanning.MinScanInterval)
 	fmt.Printf("  enable_service_detection = %v%s\n", effBool(store, cfg.Scanning.EnableServiceDetection, storeServiceDetection), mark(store, cfg.Scanning.EnableServiceDetection, storeServiceDetection))
 	fmt.Printf("  networks = %s%s\n", listOrNone(effList(store, cfg.Scanning.Networks, storeNetworks)), markList(store, cfg.Scanning.Networks, storeNetworks))
@@ -109,6 +110,7 @@ func storeContinuous(s *storage.Storage, d bool) bool       { return s.Continuou
 func storeServiceDetection(s *storage.Storage, d bool) bool { return s.ServiceDetectionEnabled(d) }
 func storeOnlyConfigured(s *storage.Storage, d bool) bool   { return s.OnlyConfiguredOrDefault(d) }
 func storeInterval(s *storage.Storage, d int) int           { return s.ScanIntervalOrDefault(d) }
+func storeTimeLimit(s *storage.Storage, d int) int          { return s.ScanTimeLimitOrDefault(d) }
 func storeMaxDevices(s *storage.Storage, d int) int         { return s.MaxDevicesOrDefault(d) }
 func storeRetention(s *storage.Storage, d int) int          { return s.RetentionDaysOrDefault(d) }
 func storeNetworks(s *storage.Storage, d []string) []string { return s.NetworksOrDefault(d) }

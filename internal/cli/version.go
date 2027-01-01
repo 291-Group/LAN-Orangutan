@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/291-Group/LAN-Orangutan/internal/update"
 )
 
 // Version information, set via ldflags by the Makefile and by the release
@@ -22,6 +24,7 @@ var (
 
 func init() {
 	resolveVersion()
+	versionCmd.Flags().BoolVar(&versionCheck, "check", false, "ask GitHub for the latest released version")
 
 	// The release workflow strips the tag's leading "v" while a local
 	// `make build` keeps it, so the same commit could report "3.1.3" or
@@ -126,15 +129,44 @@ func DisplayVersion() string {
 	return Version
 }
 
+var versionCheck bool
+
 var versionCmd = &cobra.Command{
 	Use:   "version",
 	Short: "Print version information",
-	Args:  cobra.NoArgs,
-	Run: func(cmd *cobra.Command, args []string) {
+	Long: `Print version information.
+
+With --check it also asks GitHub, once, for the latest released version. That
+happens only when you ask for it. To have a running server look once a day, use
+"orangutan settings set update_check yes".`,
+	Args: cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
 		fmt.Printf("LAN Orangutan %s\n", Version)
 		fmt.Printf("  Commit: %s\n", Commit)
 		fmt.Printf("  Built: %s\n", BuildDate)
 		fmt.Printf("  Go: %s\n", runtime.Version())
 		fmt.Printf("  OS/Arch: %s/%s\n", runtime.GOOS, runtime.GOARCH)
+		if !versionCheck {
+			return nil
+		}
+		cmd.SilenceUsage = true
+		latest, err := update.Client{}.Latest(cmd.Context())
+		if err != nil {
+			return fmt.Errorf("could not check for a newer version: %w", err)
+		}
+		fmt.Print(updateMessage(latest, Version, update.Command()))
+		return nil
 	},
+}
+
+// updateMessage says how the running version compares with the latest release.
+func updateMessage(latest, current, command string) string {
+	if !update.Newer(latest, current) {
+		return fmt.Sprintf("\nThe latest release is %s. Nothing to update.\n", latest)
+	}
+	msg := fmt.Sprintf("\nVersion %s is available: %s\n", latest, update.Page(latest))
+	if command != "" {
+		msg += fmt.Sprintf("To update: %s\n", command)
+	}
+	return msg
 }

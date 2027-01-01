@@ -79,7 +79,7 @@ services:
 | Tag | Meaning |
 |---|---|
 | `latest` | Most recent release |
-| `4.0.0`, `3.4.2`, … | A specific release |
+| `4.0.2`, `4.0.1`, … | A specific release |
 
 Built for **linux/amd64** and **linux/arm64** (multi-arch manifest, so Raspberry Pi 4/5 and other arm64 boards pull the right image automatically).
 
@@ -116,7 +116,7 @@ Every setting can be supplied through the environment, which overrides the confi
 
 **Port:** `291` (under host networking this is taken directly from the host).
 
-**Scanning networks that aren't detected.** LAN Orangutan finds networks by reading the machine's own interfaces, so a routed subnet or VLAN is never offered automatically. List them explicitly with `ORANGUTAN_NETWORKS=192.168.10.0/24,10.0.5.0/24`. Results for a routed network have no MAC addresses or manufacturer names, since those come from ARP and only work on the same segment. They are scanned with tighter timing automatically, which makes them much faster, and the two `ORANGUTAN_NMAP_*` variables above tune it for your own link.
+**Scanning networks that aren't detected.** LAN Orangutan finds networks by reading the machine's own interfaces, so a routed subnet or VLAN is never offered automatically. List them explicitly with `ORANGUTAN_NETWORKS=192.168.10.0/24,10.0.5.0/24`. Networks larger than a `/16` are too big to check address by address, so a scan covers the devices already known there and the 256 addresses around the host's own; list the smaller ranges you use to cover more. Results for a routed network have no MAC addresses or manufacturer names, since those come from ARP and only work on the same segment. They are scanned with tighter timing automatically, which makes them much faster, and the two `ORANGUTAN_NMAP_*` variables above tune it for your own link.
 
 ---
 
@@ -126,14 +126,17 @@ Every setting can be supplied through the environment, which overrides the confi
 - IPv4 and IPv6, with a device seen on both shown once
 - Password protected, you set the password the first time you open it
 - Label, group, locate and add notes to devices, with your own group names and locations
-- Rename a device or set its type yourself, and scans keep your choice
+- Labels and notes follow a device by its MAC address when it gets a new IP, even when devices swap addresses
+- Rename a device, or set its vendor or type yourself, and scans keep your choice
+- Give your networks your own names, like "Home Network" or "Garage VLAN"
+- See which devices use a private (randomized) MAC address, so you know which labels may not stick
 - Mark the devices you expect, and get told when something new appears or something goes missing
 - **Notifications** by webhook to Telegram, Discord, Slack, ntfy, Gotify, Apprise, Home Assistant or anything that takes JSON
 - Snapshots to compare your network over time, backup and restore, and a shareable HTML report
 - Multi-network support, with faster scans of networks reached through a router or VPN, tuned automatically
 - **Tailscale integration**: connect, disconnect, and discover tailnet peers from inside the app
 - Live scan progress you can cancel, with a time estimate
-- Modern web dashboard, light/dark mode, keyboard shortcuts
+- Modern web dashboard with light/dark mode, table columns you can resize or hide, and keyboard shortcuts
 - Full CLI with JSON output, and a REST API with tokens
 - Export to CSV/JSON
 - Available in 16 languages, including Arabic and Hebrew right to left

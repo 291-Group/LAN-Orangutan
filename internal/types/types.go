@@ -51,7 +51,11 @@ type Device struct {
 	// online device that is not expected is "unexpected"; an expected device that
 	// has gone offline is "missing". Like the other curated fields, it is
 	// preserved across scans and protects the device from automatic cleanup.
-	Expected     bool      `json:"expected,omitempty"`
+	Expected bool `json:"expected,omitempty"`
+	// Reserved marks a device whose address the user has reserved for it in
+	// their router (a DHCP reservation). A scan cannot see reservations, so it
+	// is only ever set by the user.
+	Reserved     bool      `json:"reserved,omitempty"`
 	FirstSeen    time.Time `json:"first_seen"`
 	LastSeen     time.Time `json:"last_seen"`
 	ResponseTime *float64  `json:"response_time,omitempty"`
@@ -59,6 +63,13 @@ type Device struct {
 	// AddressHistory lists earlier IPs this device (matched by its MAC) was seen
 	// at, oldest first. Empty for a device that has never changed address.
 	AddressHistory []AddressChange `json:"address_history,omitempty"`
+	// OnlineSince is when the current online period started or, for a device
+	// that is offline, the last one, which ended at LastSeen. Zero until the
+	// first scan by a version that keeps history.
+	OnlineSince time.Time `json:"online_since,omitzero"`
+	// OnlineHistory lists the online periods before that one. It is served by
+	// its own endpoint and left out of device lists.
+	OnlineHistory OnlineHistory `json:"online_history,omitempty"`
 }
 
 // AddressChange records an IP a device was previously seen at, and when it moved
@@ -97,7 +108,7 @@ func (d *Device) HasPrivateMAC() bool {
 
 // IsOnline returns true if the device was seen within the last hour
 func (d *Device) IsOnline() bool {
-	return time.Since(d.LastSeen) < time.Hour
+	return time.Since(d.LastSeen) < OfflineAfter
 }
 
 // IsRecent returns true if the device was seen within the last 5 minutes
@@ -181,6 +192,9 @@ type ScanState struct {
 	// configured default". The scanner reads it fresh before each wait, so a
 	// change takes effect on the next cycle.
 	ScanInterval *int `json:"scan_interval,omitempty"`
+	// ScanTimeLimit is a runtime override for how many minutes the scan of one
+	// network may take. nil means "use the configured default".
+	ScanTimeLimit *int `json:"scan_time_limit,omitempty"`
 	// Networks, ExcludeNetworks and OnlyConfiguredNetworks are runtime overrides
 	// for the scan-target lists, set from the Settings page. A nil pointer means
 	// "use the configured default"; a non-nil slice (even empty) is an explicit
@@ -189,6 +203,26 @@ type ScanState struct {
 	Networks               *[]string `json:"networks,omitempty"`
 	ExcludeNetworks        *[]string `json:"exclude_networks,omitempty"`
 	OnlyConfiguredNetworks *bool     `json:"only_configured_networks,omitempty"`
+	// FooterText is the user's own line in the page footer, and FooterHidden
+	// whether it is kept but not shown.
+	FooterText   string `json:"footer_text,omitempty"`
+	FooterHidden bool   `json:"footer_hidden,omitempty"`
+	// NotifyLanguage is the language webhook messages are written in, as an
+	// i18n language ID. Empty means English.
+	NotifyLanguage string `json:"notify_language,omitempty"`
+	// HistoryDays is how many days of online history each device keeps. nil
+	// means the default, 0 none.
+	HistoryDays *int `json:"history_days,omitempty"`
+	// MACFormat is how MAC addresses are written on screen, one of MACFormats.
+	// Empty means with colons.
+	MACFormat string `json:"mac_format,omitempty"`
+	// UpdateCheck is whether the user has asked for a daily look at GitHub for
+	// a newer release. nil and false both mean no: it is never on by default.
+	UpdateCheck *bool `json:"update_check,omitempty"`
+	// LatestVersion is the newest release that check found, and UpdateCheckedAt
+	// when, so a restart does not ask again.
+	LatestVersion   string    `json:"latest_version,omitempty"`
+	UpdateCheckedAt time.Time `json:"update_checked_at,omitzero"`
 	// Away holds devices the user labelled (or otherwise curated) whose address
 	// was taken by a different device while they were gone, keyed by their MAC
 	// in upper case. The device list is keyed by address, so such a device has
@@ -356,8 +390,20 @@ type APIResponse struct {
 
 // DeviceStats holds device statistics for the dashboard
 type DeviceStats struct {
-	Total   int            `json:"total"`
-	Online  int            `json:"online"`
-	Offline int            `json:"offline"`
-	Groups  map[string]int `json:"groups"`
+	Total   int `json:"total"`
+	Online  int `json:"online"`
+	Offline int `json:"offline"`
+	// Unexpected devices are online but not marked expected; Missing ones are
+	// expected but offline.
+	Unexpected int            `json:"unexpected"`
+	Missing    int            `json:"missing"`
+	Groups     map[string]int `json:"groups"`
+}
+
+// YesNo is how a flag is written in CSV exports and snapshot comparisons.
+func YesNo(b bool) string {
+	if b {
+		return "yes"
+	}
+	return "no"
 }

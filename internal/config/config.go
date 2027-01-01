@@ -121,8 +121,10 @@ type ServerConfig struct {
 type ScanningConfig struct {
 	ScanInterval    int
 	MinScanInterval int
-	EnablePortScan  bool
-	PortScanRange   string
+	// ScanTimeLimit is the most minutes the scan of one network may take.
+	ScanTimeLimit  int
+	EnablePortScan bool
+	PortScanRange  string
 
 	// ContinuousScan makes the server re-scan the detected networks on its own
 	// every ScanInterval seconds, so the device list stays current without
@@ -184,6 +186,8 @@ type UIConfig struct {
 const (
 	defaultScanInterval    = 300
 	defaultMinScanInterval = 30
+	defaultScanTimeLimit   = 5
+	maxScanTimeLimit       = 240
 )
 
 // Default returns a Config with default values
@@ -202,6 +206,7 @@ func Default() *Config {
 		Scanning: ScanningConfig{
 			ScanInterval:           defaultScanInterval,
 			MinScanInterval:        defaultMinScanInterval,
+			ScanTimeLimit:          defaultScanTimeLimit,
 			EnablePortScan:         false,
 			PortScanRange:          "1-1024",
 			ContinuousScan:         true,
@@ -305,6 +310,10 @@ func (c *Config) setValue(section, key, value string) {
 		case "min_scan_interval":
 			if v, err := strconv.Atoi(value); err == nil {
 				c.Scanning.MinScanInterval = v
+			}
+		case "scan_time_limit":
+			if v, err := strconv.Atoi(value); err == nil {
+				c.Scanning.ScanTimeLimit = v
 			}
 		case "enable_port_scan":
 			c.Scanning.EnablePortScan = parseBool(value)
@@ -454,6 +463,17 @@ func (c *Config) Normalize() []string {
 			"scan_interval was %d; using %d so continuous scanning works when enabled",
 			c.Scanning.ScanInterval, defaultScanInterval))
 		c.Scanning.ScanInterval = defaultScanInterval
+	}
+
+	// Zero would end every scan before it started.
+	if v := c.Scanning.ScanTimeLimit; v < 1 || v > maxScanTimeLimit {
+		c.Scanning.ScanTimeLimit = defaultScanTimeLimit
+		if v > maxScanTimeLimit {
+			c.Scanning.ScanTimeLimit = maxScanTimeLimit
+		}
+		notes = append(notes, fmt.Sprintf(
+			"scan_time_limit was %d; using %d, as it must be 1 to %d minutes",
+			v, c.Scanning.ScanTimeLimit, maxScanTimeLimit))
 	}
 
 	return notes

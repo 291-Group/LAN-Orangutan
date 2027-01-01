@@ -1,0 +1,7 @@
+{
+  "new": "Nouvel appareil sur le réseau : {name}",
+  "unexpected": "Appareil inattendu en ligne : {name}",
+  "missing": "Appareil attendu manquant : {name}, vu pour la dernière fois le {time}",
+  "moved": "Changement d'adresse : {name} est passé de {from} à {to}",
+  "test": "Notification de test de LAN Orangutan. Ce webhook fonctionne."
+}

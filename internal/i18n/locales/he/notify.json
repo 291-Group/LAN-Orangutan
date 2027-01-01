@@ -1,0 +1,7 @@
+{
+  "new": "מכשיר חדש ברשת: {name}",
+  "unexpected": "מכשיר לא צפוי מחובר: {name}",
+  "missing": "מכשיר צפוי חסר: {name}, נראה לאחרונה {time}",
+  "moved": "מכשיר עבר כתובת: {name}, מ‑{from} אל {to}",
+  "test": "התראת בדיקה מ‑⁦LAN Orangutan⁩. ה‑Webhook הזה עובד."
+}

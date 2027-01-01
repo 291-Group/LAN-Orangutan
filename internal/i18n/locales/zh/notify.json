@@ -1,0 +1,7 @@
+{
+  "new": "网络中出现新设备：{name}",
+  "unexpected": "非预期设备上线：{name}",
+  "missing": "预期设备缺失：{name}，最后在线时间 {time}",
+  "moved": "设备地址变动：{name} 从 {from} 变为 {to}",
+  "test": "来自 LAN Orangutan 的测试通知。此 Webhook 工作正常。"
+}

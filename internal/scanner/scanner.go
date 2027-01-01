@@ -44,6 +44,10 @@ type Scanner struct {
 	// knownAddresses lists the devices already in the inventory, for networks
 	// too large to sweep (see largeNetworkTargets). nil means none.
 	knownAddresses func() []string
+
+	// sweepARP is the sweep used on a local network without root, so a test can
+	// stand in for the real one. nil means the package's own.
+	sweepARP func(context.Context, *net.IPNet) ([]types.Device, bool)
 }
 
 // Default nmap timing for networks with no ARP (reached through a router or a
@@ -110,7 +114,7 @@ func nmapOptions(local bool, rtt time.Duration, retries int) []string {
 	args := []string{"-sn"}
 	if local {
 		// Without root, nmap cannot use ARP and waits on every empty address.
-		// At its default pace a /22 on a Mac ran past the five minute limit;
+		// That is rare now that sweepARP goes first. At its default pace a /22 on a Mac ran past the five minute limit;
 		// -T4, nmap's own setting for a fast network, took about 80 seconds
 		// and found the same devices.
 		args = append(args, "-T4")
@@ -270,11 +274,21 @@ func (s *Scanner) Scan(ctx context.Context, cidr string) (*types.ScanResult, err
 		}
 	}
 
-	devices, scanner, err := s.scanWithNmap(ctx, cidr, targets)
+	var (
+		devices []types.Device
+		scanner string
+		swept   bool
+	)
+	if !large {
+		devices, scanner, swept, err = s.scanLocalUnprivileged(ctx, cidr, prefix)
+	}
+	if !swept {
+		devices, scanner, err = s.scanWithNmap(ctx, cidr, targets)
+	}
 	if err != nil {
 		nmapErr := err
 		var arpErr error
-		if ArpScanAvailable() && !large {
+		if ArpScanAvailable() && !large && ctx.Err() == nil {
 			devices, scanner, err = s.scanWithArpScan(ctx, cidr)
 			arpErr = err
 		}
@@ -288,9 +302,10 @@ func (s *Scanner) Scan(ctx context.Context, cidr string) (*types.ScanResult, err
 		}
 	}
 
-	// Recover names for devices that reverse DNS could not name, over NetBIOS.
-	// This is name resolution like the reverse DNS lookup above, so it always
+	// Recover names for devices that reverse DNS could not name, over mDNS and
+	// then NetBIOS. This is name resolution like the reverse DNS lookup above, so it always
 	// runs, and only touches devices that still have no hostname.
+	fillMDNSNames(ctx, devices)
 	fillWindowsNames(ctx, devices)
 
 	// With service detection on, probe each device's well-known ports to refine
@@ -395,6 +410,14 @@ func (s *Scanner) scanWithNmap(ctx context.Context, cidr string, targets []strin
 	}
 	output, err := cmd.Output()
 	if err != nil {
+		// A scan that runs out of time is stopped by killing nmap, which looks
+		// just like a crash, so the reason has to come from the context.
+		if ctx.Err() != nil {
+			return nil, "", ctx.Err()
+		}
+		if crashed(err) {
+			return nil, "", fmt.Errorf("%w (%v)", errNmapCrashed, err)
+		}
 		return nil, "", fmt.Errorf("nmap failed: %w", err)
 	}
 

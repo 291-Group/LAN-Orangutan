@@ -1,6 +1,9 @@
 {
   "settings.saved": "Gespeichert",
   "settings.couldNotSave": "Konnte nicht gespeichert werden",
+  "settings.update.available": "Version {version} ist verfügbar",
+  "settings.update.none": "Du hast die neueste Version ({version}).",
+  "settings.update.failed": "GitHub war nicht erreichbar. Es wird später erneut versucht.",
   "settings.enterNumber": "Geben Sie eine Zahl ein",
   "settings.noneYet": "Noch keine.",
   "settings.removeCidr": "{cidr} entfernen",

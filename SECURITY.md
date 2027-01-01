@@ -66,6 +66,6 @@ Worth understanding before you deploy it.
 
 ## What LAN Orangutan does not do
 
-- It does not phone home, send telemetry, or contact any external service on its own. The only outbound connections are to webhook URLs you add yourself for notifications, and nothing is sent until you add one
+- It does not phone home, send telemetry, or contact any external service on its own. The only outbound connections are ones you turn on: notifications to webhook URLs you add yourself, and an update check, off by default, that asks GitHub for the latest version number once a day and sends nothing about you
 - It does not require an account or an internet connection
 - Vendor lookups are done from a list built into the binary, not by querying an online service
