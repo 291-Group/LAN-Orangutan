@@ -22,6 +22,8 @@
 
 Scan your networks, discover devices, label and track them - all from a clean web UI or CLI.
 
+**[16 languages](#languages) built in:** English, Français, Español, Português, Deutsch, Italiano, Polski, Українська, Русский, العربية, हिन्दी, עברית, বাংলা, 中文, 日本語, 한국어
+
 By [291 Group](https://291group.com)
 
 <p align="center">
