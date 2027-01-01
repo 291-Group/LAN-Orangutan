@@ -4,6 +4,8 @@
 
 Scan your networks, discover devices, label and track them, all from a clean web UI or CLI. One binary, almost no configuration, running in seconds.
 
+**16 languages built in:** English, Français, Español, Português, Deutsch, Italiano, Polski, Українська, Русский, العربية, हिन्दी, עברית, বাংলা, 中文, 日本語, 한국어
+
 By [291 Group](https://291group.com) · [GitHub](https://github.com/291-Group/LAN-Orangutan) · MIT licensed
 
 <p align="center">
@@ -79,7 +81,7 @@ services:
 | Tag | Meaning |
 |---|---|
 | `latest` | Most recent release |
-| `4.0.2`, `4.0.1`, … | A specific release |
+| `4.1.0`, `4.0.2`, … | A specific release |
 
 Built for **linux/amd64** and **linux/arm64** (multi-arch manifest, so Raspberry Pi 4/5 and other arm64 boards pull the right image automatically).
 
@@ -131,7 +133,10 @@ Every setting can be supplied through the environment, which overrides the confi
 - Give your networks your own names, like "Home Network" or "Garage VLAN"
 - See which devices use a private (randomized) MAC address, so you know which labels may not stick
 - Mark the devices you expect, and get told when something new appears or something goes missing
-- **Notifications** by webhook to Telegram, Discord, Slack, ntfy, Gotify, Apprise, Home Assistant or anything that takes JSON
+- See when each device came online and went offline, for the last 30 days or as long as you choose
+- Mark the devices whose IP address is reserved in your router
+- Wake a sleeping computer (Wake-on-LAN), and see when it is back
+- **Notifications** by webhook to Telegram, Discord, Slack, ntfy, Gotify, Apprise, Home Assistant or anything that takes JSON, with messages in any of the 16 languages
 - Snapshots to compare your network over time, backup and restore, and a shareable HTML report
 - Multi-network support, with faster scans of networks reached through a router or VPN, tuned automatically
 - **Tailscale integration**: connect, disconnect, and discover tailnet peers from inside the app
@@ -139,6 +144,9 @@ Every setting can be supplied through the environment, which overrides the confi
 - Modern web dashboard with light/dark mode, table columns you can resize or hide, and keyboard shortcuts
 - Full CLI with JSON output, and a REST API with tokens
 - Export to CSV/JSON
+- Prometheus metrics at `/metrics`, for Grafana and other monitoring tools
+- MAC addresses written the way your equipment wants them, with colons, hyphens or dots
+- Optional update check, off unless you turn it on
 - Available in 16 languages, including Arabic and Hebrew right to left
 
 ### Tailscale
